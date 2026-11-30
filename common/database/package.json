@@ -19,7 +19,7 @@
     "db:kit": "drizzle-kit"
   },
   "dependencies": {
-    "@neondatabase/serverless": "1.2.1",
+    "@neondatabase/serverless": "1.2.2",
     "@types/ws": "8.18.2",
     "drizzle-kit": "1.0.0-rc.5",
     "drizzle-orm": "catalog:",
