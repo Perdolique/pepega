@@ -33,16 +33,16 @@
     "test:unit:ci": "vitest run",
     "update:all": "taze -r -l -I"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "devDependencies": {
-    "eslint-config-greenpie": "17.22.0",
+    "eslint-config-greenpie": "17.23.0",
     "husky": "9.1.7",
     "markdownlint": "0.42.2",
     "markdownlint-cli": "0.50.1",
-    "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "taze": "21.3.0",
     "typescript": "catalog:",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

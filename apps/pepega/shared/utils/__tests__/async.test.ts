@@ -16,9 +16,11 @@ describe(withMinimumDelay, () => {
     });
 
     await vi.advanceTimersByTimeAsync(499);
+
     expect(isSettled).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
+
     await expect(delayed).resolves.toBe('done');
   });
 
@@ -33,9 +35,11 @@ describe(withMinimumDelay, () => {
     });
 
     await vi.advanceTimersByTimeAsync(499);
+
     expect(isSettled).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
+
     await expect(delayed).rejects.toBe(error);
   });
 });

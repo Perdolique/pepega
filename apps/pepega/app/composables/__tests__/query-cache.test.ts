@@ -122,6 +122,7 @@ describe('query cache', () => {
     })
     expect(serverClient.getDefaultOptions().queries?.gcTime).toBe(Infinity)
     expect(serverClient.getDefaultOptions().mutations?.gcTime).toBe(Infinity)
+
     serverClient.clear()
   })
 
@@ -165,11 +166,14 @@ describe('query cache', () => {
       })
 
       await expect.poll(() => query.data.value).toStrictEqual([firstDestination])
+
       notificationId.value = 11
+
       await expect.poll(() => query.data.value).toStrictEqual([secondDestination])
 
       expect(queryClient.getQueryData(destinationKeys.byNotificationId(10))).toStrictEqual([firstDestination])
       expect(queryClient.getQueryData(destinationKeys.byNotificationId(11))).toStrictEqual([secondDestination])
+
       const [url, options] = fetchMock.mock.calls.at(-1) ?? []
 
       expect(url).toBe('/api/notifications/destinations')
@@ -188,6 +192,7 @@ describe('query cache', () => {
 
       await create.mutateAsync('stream.online')
       queryClient.setQueryData(destinationKeys.byNotificationId(10), [firstDestination])
+
       expect(queryClient.getQueryData(notificationKeys.byEventType('stream.online'))).toStrictEqual(notification)
 
       await remove.mutateAsync('stream.online')
@@ -252,8 +257,11 @@ describe('query cache', () => {
       const pendingDeletion = remove.mutateAsync('stream.online')
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
+
       await queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+
       expect(queryClient.getQueryData(queryKey)).toBeNull()
+
       await create.mutateAsync('stream.online')
       queryClient.setQueryData(newDestinationsKey, [secondDestination])
       deletion.resolve()
@@ -278,8 +286,10 @@ describe('query cache', () => {
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(2)
       expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
+
       refresh.resolve([firstDestination, secondDestination])
       await pending
+
       expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
     })
 
@@ -327,6 +337,7 @@ describe('query cache', () => {
       const pending = add.mutateAsync('second_channel')
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(3)
+
       read.resolve([])
       await pending
       await nextTick()
@@ -352,7 +363,9 @@ describe('query cache', () => {
 
       first.mutate(1)
       second.mutate(2)
+
       await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual([secondChannel])
+
       await oldRead
 
       const [, readOptions] = fetchMock.mock.calls[0] ?? []
@@ -360,12 +373,16 @@ describe('query cache', () => {
       expect(readOptions?.signal?.aborted).toBe(true)
       expect(fetchMock).toHaveBeenCalledTimes(2)
       expect(second.isPending.value).toBe(true)
+
       scope.stop()
       deletion.resolve(null)
+
       await expect.poll(() => fetchMock.mock.calls.length).toBe(3)
       expect(second.isPending.value).toBe(true)
+
       read.resolve(channels)
       refresh.resolve([secondChannel])
+
       await expect.poll(() => second.isPending.value).toBe(false)
 
       expect(query.data.value).toStrictEqual([secondChannel])
@@ -380,9 +397,12 @@ describe('query cache', () => {
       const { value: remove, scope } = setup(useDeleteTelegramChannel)
 
       remove.mutate(1)
+
       await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual([secondChannel])
+
       scope.stop()
       deletion.reject(failure)
+
       await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual(channels)
 
       expect(queryClient.getQueryState(telegramQueryKeys.channels())?.isInvalidated).toBe(true)
@@ -415,6 +435,7 @@ describe('query cache', () => {
       const pending = create.mutateAsync('stream.online')
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
+
       state.user.userId = null
       state.user.userId = 'alice'
       response.resolve(notification)
@@ -461,6 +482,7 @@ describe('query cache', () => {
       const pending = launch()
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
+
       state.user.userId = 'bob'
       queryClient.setQueryData(telegramQueryKeys.channels(), [secondChannel])
       queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
@@ -483,9 +505,12 @@ describe('query cache', () => {
       const { value: remove } = setup(useDeleteTelegramChannel)
 
       remove.mutate(1)
+
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
+
       state.user.userId = null
       response.reject(httpError(500))
+
       await expect.poll(() => remove.error.value).toBeInstanceOf(FetchError)
 
       const cache = queryClient.getQueryCache()
@@ -505,20 +530,24 @@ describe('query cache', () => {
       error.value = null
       isFetching.value = true
       await nextTick()
+
       expect(feedback.hasError.value).toBe(true)
 
       isFetching.value = false
       await nextTick()
+
       expect(feedback.hasError.value).toBe(false)
 
       error.value = new Error('Background refresh failed')
       await nextTick()
+
       expect(feedback.hasError.value).toBe(true)
 
       error.value = null
       isFetching.value = true
       queryKey.value = ['second']
       await nextTick()
+
       expect(feedback.hasError.value).toBe(false)
     })
   })

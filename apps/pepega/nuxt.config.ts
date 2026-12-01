@@ -35,7 +35,7 @@ function getComponentName(componentName: string, componentType: ComponentType) :
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: '2026-10-15',
+  compatibilityDate: '2026-12-01',
 
   modules: [
     '@nuxt/fonts',
