@@ -604,7 +604,7 @@ For a future poll, the same system could use a neutral form, a yellow main actio
 
 ### Implementation path
 
-The current frontend uses Nuxt, Vue, CSS Modules, a global stylesheet, Nuxt Fonts/Icon, Reka UI, and motion-v. Keep these as implementation context, not as a visual template. This document does not require a new framework, CSS utility system, chart library, or component package.
+The current frontend uses Nuxt, Vue, CSS Modules, a global stylesheet, Nuxt Fonts/Icon, Vuetify 0 dialog primitives, and motion-v. Keep these as implementation context, not as a visual template. This document does not require a new framework, CSS utility system, chart library, or component package.
 
 ### Coexisting designs during migration
 

@@ -2,6 +2,8 @@
   <ModalDialog
     v-model="isOpen"
     title="Verify Telegram Channel"
+    focus-title
+    @closed="emit('closed')"
   >
     <div :class="$style.component">
       <div>
@@ -19,6 +21,13 @@
         Send code
       </SimpleButton>
 
+      <p v-if="sendError" role="alert" :class="$style.error">
+        {{ sendError }}
+      </p>
+      <p v-else-if="isCodeSent" role="status" :class="$style.feedback">
+        Verification code sent. Please check @{{ chatId }}.
+      </p>
+
       <div :class="$style.verificationControls">
         <TextInput
           :model-value="code"
@@ -29,6 +38,9 @@
           pattern="[0-9]*"
           placeholder="000000"
           name="verificationCode"
+          aria-label="Verification code"
+          :aria-describedby="verificationError ? verificationErrorId : undefined"
+          :aria-invalid="hasInvalidCode || undefined"
         />
 
         <SimpleButton
@@ -38,6 +50,15 @@
           Verify
         </SimpleButton>
       </div>
+
+      <p
+        v-if="verificationError"
+        :id="verificationErrorId"
+        :role="hasInvalidCode ? undefined : 'alert'"
+        :class="$style.error"
+      >
+        {{ verificationError }}
+      </p>
     </div>
   </ModalDialog>
 </template>
@@ -52,7 +73,7 @@
   import ModalDialog from '~/components/dialogs/ModalDialog.vue'
   import SimpleButton from '~/components/SimpleButton.vue'
   import TextInput from '~/components/TextInput.vue'
-  import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+  import { computed, onScopeDispose, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
   import { useQueryClient } from '@tanstack/vue-query'
   import { $fetch, useRuntimeConfig } from '#imports'
 
@@ -61,36 +82,62 @@
     chatId: string;
   }
 
-  const { channelId, chatId } = defineProps<Props>();
+  type Emits = (event: 'closed') => void
+
+  const { channelId, chatId } = defineProps<Props>()
+  const emit = defineEmits<Emits>()
+  const isOpen = defineModel<boolean>({
+    required: true
+  })
+
   const code = ref('')
   const chatUrl = computed(() => `https://t.me/${chatId}`)
   const { addToast } = useToaster()
   const codeInput = useTemplateRef('codeInput')
   const isCodeSent = ref(false)
   const isSendingCode = ref(false)
-  const isVerificationSent = ref(false)
+  // Keep the Verify request locked across openings while only its own form is disabled.
+  const verifyingOpening = shallowRef<number>()
+  const dialogOpening = shallowRef(0)
+  const sendError = ref('')
+  const verificationError = ref('')
+  const hasInvalidCode = ref(false)
+  const verificationErrorId = useId()
   const logger = createLogger('PEPEGA')
   const queryClient = useQueryClient()
   const userStore = useUserStore()
   const runtimeConfig = useRuntimeConfig()
 
-  const isOpen = defineModel<boolean>({
-    required: true
-  })
-
+  const isVerifying = computed(() => verifyingOpening.value !== undefined)
   const isVerificationDisabled = computed(
-    () => isCodeSent.value === false || isVerificationSent.value
+    () => !isCodeSent.value || verifyingOpening.value === dialogOpening.value
   )
 
   const isVerifyButtonDisabled = computed(
-    () => isVerificationDisabled.value || code.value.length === 0
+    () => isVerificationDisabled.value || isVerifying.value || code.value.length === 0
   )
   const isSendCodeDisabled = computed(() => isCodeSent.value || isSendingCode.value)
 
+  function isCurrentOpening(opening: number) {
+    return isOpen.value && opening === dialogOpening.value
+  }
+
+  function clearVerificationError() {
+    verificationError.value = ''
+    hasInvalidCode.value = false
+  }
+
   async function onSendCodeClick() {
+    if (!isOpen.value || isSendCodeDisabled.value) {
+      return
+    }
+
     const userContext = captureQueryUser(queryClient, userStore.userId)
+    const opening = dialogOpening.value
 
     isSendingCode.value = true
+    sendError.value = ''
+    clearVerificationError()
 
     try {
       await $fetch(`/api/telegram/channel/${channelId}/send-code`, {
@@ -98,41 +145,31 @@
       })
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
-      if (!isCurrentSession) {
-        return
+      if (isCurrentSession && isCurrentOpening(opening)) {
+        isCodeSent.value = true
       }
-
-      isCodeSent.value = true
-
-      addToast({
-        message: 'Verification code sent successfully! Please check your channel.',
-        title: 'Code sent',
-        duration: 5000
-      })
     } catch (error) {
       logger.error('Failed to send Telegram verification code', error)
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
-      if (!isCurrentSession) {
-        return
+      if (isCurrentSession && isCurrentOpening(opening)) {
+        sendError.value = getTelegramVerificationFeedback(error, 'send-code').message
       }
-
-      const feedback = getTelegramVerificationFeedback(error, 'send-code')
-
-      addToast({
-        message: feedback.message,
-        title: 'Failed to send code',
-        duration: 5000
-      })
     } finally {
       isSendingCode.value = false
     }
   }
 
   async function onVerifyClick() {
-    const userContext = captureQueryUser(queryClient, userStore.userId)
+    if (!isOpen.value || isVerifyButtonDisabled.value) {
+      return
+    }
 
-    isVerificationSent.value = true
+    const userContext = captureQueryUser(queryClient, userStore.userId)
+    const opening = dialogOpening.value
+
+    verifyingOpening.value = opening
+    clearVerificationError()
 
     try {
       await $fetch(`/api/telegram/channel/${channelId}/verify`, {
@@ -158,12 +195,14 @@
 
       void queryClient.invalidateQueries({ queryKey })
 
-      isOpen.value = false
+      if (isCurrentOpening(opening)) {
+        isOpen.value = false
+      }
     } catch (error) {
       logger.error('Failed to verify Telegram channel', error)
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
-      if (!isCurrentSession) {
+      if (!isCurrentSession || !isCurrentOpening(opening)) {
         return
       }
 
@@ -171,16 +210,13 @@
 
       if (feedback.needsNewCode) {
         isCodeSent.value = false
+        code.value = ''
       }
 
-      addToast({
-        message: feedback.message,
-        title: 'Verification failed',
-        duration: 5000
-      })
+      verificationError.value = feedback.message
+      hasInvalidCode.value = feedback.isInvalidCode === true
     } finally {
-      isVerificationSent.value = false
-      code.value = ''
+      verifyingOpening.value = undefined
     }
   }
 
@@ -191,24 +227,31 @@
       event.target.value = value
 
       code.value = value
+      if (hasInvalidCode.value) {
+        clearVerificationError()
+      }
     }
   }
 
-  watch(isCodeSent, (isSent) => {
-    if (isSent) {
-      nextTick(() => {
-        codeInput.value?.focus()
-      })
+  watch([isCodeSent, hasInvalidCode], ([isSent, isInvalid], [wasSent]) => {
+    if (isOpen.value && (isInvalid || (isSent && !wasSent))) {
+      codeInput.value?.focus()
     }
-  })
+  }, { flush: 'post' })
 
-  // Reset dialog state when opened
-  watch(isOpen, (isOpen) => {
-    if (isOpen) {
+  watch(isOpen, (opened) => {
+    code.value = ''
+    clearVerificationError()
+
+    if (opened) {
+      dialogOpening.value++
       isCodeSent.value = false
-      isVerificationSent.value = false
-      code.value = ''
+      sendError.value = ''
     }
+  }, { flush: 'sync' })
+
+  onScopeDispose(() => {
+    dialogOpening.value++
   })
 </script>
 
@@ -222,5 +265,14 @@
     display: flex;
     gap: var(--spacing-8);
     align-items: center;
+  }
+
+  .feedback,
+  .error {
+    margin: 0;
+  }
+
+  .error {
+    color: var(--color-alert);
   }
 </style>

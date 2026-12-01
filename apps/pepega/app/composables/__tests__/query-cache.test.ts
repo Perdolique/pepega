@@ -564,11 +564,12 @@ describe('query cache', () => {
         status: 400,
         message: 'Invalid verification code',
         expected: 'Incorrect code. Wait one minute, then check the code and try again.',
-        needsNewCode: false
+        needsNewCode: false,
+        isInvalidCode: true
       },
       {
         status: 429,
-        message: 'Private server details',
+        message: 'Invalid verification code',
         expected: 'Too many requests. Wait one minute before trying again.',
         needsNewCode: false
       },
@@ -584,21 +585,25 @@ describe('query cache', () => {
         expected: 'Could not verify the channel. Please try again.',
         needsNewCode: false
       }
-    ])('offers safe recovery for verification $status: $message', ({ status, message, expected, needsNewCode }) => {
+    ])('offers safe recovery for verification $status: $message', ({ status, message, expected, needsNewCode, isInvalidCode }) => {
       const error = httpError(status, message)
       const feedback = getTelegramVerificationFeedback(error, 'verify')
+      const expectedFeedback = isInvalidCode
+        ? { message: expected, needsNewCode, isInvalidCode: true }
+        : { message: expected, needsNewCode }
 
-      expect(feedback).toStrictEqual({ message: expected, needsNewCode })
+      expect(feedback).toStrictEqual(expectedFeedback)
     })
 
     it('offers a wait for rate-limited sending and safe retry for other send failures', () => {
       const rateLimit = httpError(429, 'Private server details')
-      const failure = httpError(500, 'Private server details')
+      const failure = httpError(400, 'Invalid verification code')
       const limitedFeedback = getTelegramVerificationFeedback(rateLimit, 'send-code')
       const failedFeedback = getTelegramVerificationFeedback(failure, 'send-code')
 
       expect(limitedFeedback.message).toBe('Too many requests. Wait one minute before trying again.')
       expect(failedFeedback.message).toBe('Could not send the verification code. Please try again.')
+      expect(failedFeedback).not.toHaveProperty('isInvalidCode')
     })
 
     it('uses safe retry text for non-HTTP failures', () => {
