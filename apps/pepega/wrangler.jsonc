@@ -66,7 +66,7 @@
 
       "vars": {
         "WEBHOOK_BASE_URL": "https://pooque.pepega.app/",
-        "NUXT_PUBLIC_TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
+        "NUXT_PUBLIC_TELEGRAM_BOT_NAME": "@pepega_app_bot"
       },
 
       "kv_namespaces": [{
