@@ -207,8 +207,11 @@ describe('twitch webhook worker HTTP contract', () => {
     expect(responseBody).toBe('');
     expect(sendTelegramNotification).not.toHaveBeenCalled();
     expect(context.waitUntil).toHaveBeenCalledTimes(1);
+
     const task = context.waitUntil.mock.calls[0]?.[0];
+
     expect(task).toBeInstanceOf(Promise);
+
     controller.abort();
     await task;
 

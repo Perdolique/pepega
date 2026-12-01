@@ -6,17 +6,13 @@ Keep the TypeScript catalog at 6.0.3. TypeScript 7 uses a native compiler and do
 
 Update after Vue's compiler tooling supports TypeScript 7. Run all type checks, including Vue templates. See the [TypeScript 7 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#typescript-and-embedded-languages).
 
-## Nuxt DevTools 4 opt-in
+## Vue DevTools peer range
 
-Nuxt 4.6 bundles DevTools 3. The explicit `@nuxt/devtools` dependency and workspace override select 4.2.0 for the application and its modules. Browser authorization remains enabled.
-
-DevTools 4.2 uses `@vitejs/devtools` 0.8, but `vite-plugin-vue-devtools` 9.0.0-rc.3 still declares a 0.7 peer range. This causes a peer dependency warning during installation. Check both panels after updates until the Vue plugin supports 0.8.
-
-Remove the override when Nuxt bundles DevTools 4. Verify that the Nuxt group and Vue DevTools panel open after browser authorization.
+Nuxt DevTools 4.3 uses `@vitejs/devtools` 0.8, while `vite-plugin-vue-devtools` 9.0.0-rc.4 still declares a 0.7 peer range. Check the Vue and Nuxt panels after updates until the Vue plugin supports 0.8.
 
 ## Portable request type inference
 
-Nuxt 4.6's portable `defineEventHandler` does not preserve the callback's request input type. Nitro 2's extractors read H3 event types. `apps/pepega/shared/types/api-request.d.ts` preserves the callback and carries each validator's input through `ApiRequestEvent`. The `server:routes` hook registers these extractors after the server builder has installed its hooks.
+Nuxt's portable `defineHandler` erases the callback's request input type. Its `defineEventHandler` alias shares that signature. `apps/pepega/shared/types/api-request.d.ts` extends `defineHandler` to preserve the callback and carries each validator's input through `ApiRequestEvent`. The `server:routes` hook registers these extractors alongside the Nitro 2 server builder.
 
 Remove this bridge when Nuxt infers portable body and query contracts itself. Keep input types based on validation schemas, including input before a transform. Run `vp run test:typecheck`; the API contract tests must still check body and query shapes.
 
