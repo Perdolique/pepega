@@ -1,92 +1,220 @@
 <template>
-  <label :class="$style.component">
-    <span :class="$style.label">Theme:</span>
+  <div :class="$style.component">
+    <div :class="$style.custom">
+      <Select.Root
+        :model-value="preference"
+        mandatory
+        @update:model-value="setPreference"
+      >
+        <Select.Activator
+          :class="$style.trigger"
+          label="Theme"
+        >
+          <span>Theme: {{ themeLabels[preference] }}</span>
+          <Select.Cue :class="$style.icon">
+            <Icon name="tabler:chevron-down" />
+          </Select.Cue>
+        </Select.Activator>
 
-    <select
-      :class="$style.select"
-      :value="preference"
-      aria-label="Theme"
-      @change="handleChange"
-    >
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+        <Select.Content
+          :class="$style.options"
+          style="margin-block: var(--ui-spacing-sm); position-try-fallbacks: flip-block"
+          eager
+        >
+          <Select.Item
+            v-for="(label, value) in themeLabels"
+            :id="value"
+            :key="value"
+            :class="$style.option"
+            :value="value"
+            v-slot="{ isSelected }"
+          >
+            {{ label }}
+            <Icon
+              v-if="isSelected"
+              :class="$style.icon"
+              name="tabler:check"
+              aria-hidden="true"
+            />
+          </Select.Item>
+        </Select.Content>
+      </Select.Root>
+    </div>
 
-    <Icon
-      :class="$style.icon"
-      name="tabler:chevron-down"
-      aria-hidden="true"
-    />
-  </label>
+    <label :class="$style.native">
+      <span :class="$style.nativeLabel">Theme:</span>
+      <select
+        v-model="nativePreference"
+        :class="$style.nativeSelect"
+        aria-label="Theme"
+      >
+        <option
+          v-for="(label, value) in themeLabels"
+          :key="value"
+          :value="value"
+        >{{ label }}</option>
+      </select>
+    </label>
+  </div>
 </template>
 
 <script setup lang="ts">
+  import { Select } from '@vuetify/v0/components'
   import { useThemePreference } from '~/composables/use-theme-preference'
+  import { computed } from 'vue'
 
   const { preference, setPreference } = useThemePreference()
 
-  function handleChange(event: Event) {
-    const select = event.currentTarget as HTMLSelectElement
+  const themeLabels = {
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark'
+  } satisfies Record<typeof preference.value, string>
 
-    setPreference(select.value)
-  }
+  const nativePreference = computed({
+    get: () => preference.value,
+    set: setPreference
+  })
 </script>
 
 <style module>
   .component {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    border: var(--ui-outline);
-    border-radius: var(--ui-radius-control);
-    background-color: var(--ui-color-surface);
+    --theme-select-width: 10.5rem;
+    inline-size: var(--theme-select-width);
+    max-inline-size: 100%;
     font-size: var(--ui-font-size-small);
     font-weight: 700;
     line-height: 1.4;
+  }
 
-    &:has(:focus-visible) {
+  .custom {
+    display: none;
+  }
+
+  .trigger, .nativeSelect {
+    inline-size: 100%;
+    min-block-size: var(--ui-control-min);
+    border: var(--ui-outline);
+    border-radius: var(--ui-radius-control);
+    background-color: var(--ui-color-surface);
+    color: var(--ui-color-text);
+    font: inherit;
+
+    &:focus-visible {
       outline: var(--ui-focus-outline);
       outline-offset: 3px;
     }
   }
 
-  .label {
-    padding-inline-start: var(--ui-spacing-md);
-    pointer-events: none;
+  .trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-spacing-sm);
+    padding: var(--ui-spacing-sm) var(--ui-spacing-md);
+    text-align: start;
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--ui-color-subtle);
+      }
+    }
+
+    &[data-open], &:active {
+      background-color: var(--ui-color-subtle);
+    }
   }
 
-  .select {
-    appearance: none;
+  .options {
+    inline-size: var(--theme-select-width);
+    inline-size: anchor-size(width, var(--theme-select-width));
+    max-inline-size: calc(100dvi - 2 * var(--ui-spacing-lg));
+    max-block-size: calc(100% - 2 * var(--ui-spacing-sm));
+    overflow: auto;
+    padding: var(--ui-spacing-xs);
+    border: var(--ui-outline);
+    border-radius: var(--ui-radius-card);
+    background-color: var(--ui-color-surface);
+    color: var(--ui-color-text);
+    box-shadow: var(--ui-shadow-button);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 180ms ease-out;
+
+      @starting-style {
+        &:popover-open {
+          opacity: 0;
+        }
+      }
+    }
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-spacing-sm);
+    min-inline-size: var(--ui-control-min);
     min-block-size: var(--ui-control-min);
-    padding-block: var(--ui-spacing-sm);
-    padding-inline: var(--ui-spacing-sm) calc(1rem + var(--ui-spacing-xl));
-    border: none;
-    border-radius: inherit;
-    background: transparent;
-    color: inherit;
-    font: inherit;
+    padding: var(--ui-spacing-sm) var(--ui-spacing-md);
+    border-radius: var(--ui-radius-control);
     cursor: pointer;
 
-    &:focus-visible {
-      outline: none;
+    &[data-selected] {
+      background-color: var(--ui-color-primary);
+      color: var(--ui-color-on-fill);
+    }
+
+    &[data-highlighted] {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--ui-color-subtle);
+      }
+
+      &[data-selected]:hover {
+        background-color: var(--ui-color-primary-hover);
+      }
     }
   }
 
   .icon {
-    position: absolute;
-    inset-inline-end: var(--ui-spacing-md);
+    flex: none;
+    display: inline-flex;
     font-size: 1rem;
+
+    &[data-state="open"] {
+      rotate: 180deg;
+    }
+  }
+
+  .native {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .nativeLabel {
+    position: absolute;
+    inset-inline-start: var(--ui-spacing-md);
     pointer-events: none;
   }
 
-  @media (forced-colors: active) {
-    .select {
-      appearance: auto;
-      padding-inline-end: var(--ui-spacing-md);
+  .nativeSelect {
+    padding-block: var(--ui-spacing-sm);
+    padding-inline-start: calc(var(--ui-spacing-md) + 4.25em);
+    cursor: pointer;
+  }
+
+  @supports (position-area: bottom) and (position-anchor: --theme-select) and selector(:popover-open) {
+    .custom {
+      display: block;
     }
 
-    .icon {
+    .native {
       display: none;
     }
   }
