@@ -1,27 +1,28 @@
 <template>
   <div :class="$style.component">
     <div :class="$style.custom">
-      <Select.Root
+      <SelectRoot
         :model-value="preference"
         mandatory
         @update:model-value="setPreference"
       >
-        <Select.Activator
-          :class="$style.trigger"
-          label="Theme"
-        >
+        <ThemeSelectActivator :class="$style.trigger">
           <span>Theme: {{ themeLabels[preference] }}</span>
-          <Select.Cue :class="$style.icon">
-            <Icon name="tabler:chevron-down" />
-          </Select.Cue>
-        </Select.Activator>
+          <SelectCue :class="$style.cue">
+            <Icon
+              :class="$style.icon"
+              name="tabler:chevron-down"
+            />
+          </SelectCue>
+        </ThemeSelectActivator>
 
-        <Select.Content
+        <!-- Vuetify sets the popover margin and position fallbacks inline. -->
+        <SelectContent
           :class="$style.options"
           style="margin-block: var(--ui-spacing-sm); position-try-fallbacks: flip-block"
           eager
         >
-          <Select.Item
+          <SelectItem
             v-for="(label, value) in themeLabels"
             :id="value"
             :key="value"
@@ -36,9 +37,9 @@
               name="tabler:check"
               aria-hidden="true"
             />
-          </Select.Item>
-        </Select.Content>
-      </Select.Root>
+          </SelectItem>
+        </SelectContent>
+      </SelectRoot>
     </div>
 
     <label :class="$style.native">
@@ -54,12 +55,22 @@
           :value="value"
         >{{ label }}</option>
       </select>
+      <span
+        :class="$style.nativeCue"
+        aria-hidden="true"
+      >
+        <Icon
+          :class="$style.icon"
+          name="tabler:chevron-down"
+        />
+      </span>
     </label>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { Select } from '@vuetify/v0/components'
+  import { SelectContent, SelectCue, SelectItem, SelectRoot } from '@vuetify/v0/components'
+  import ThemeSelectActivator from './ThemeSelectActivator.vue'
   import { useThemePreference } from '~/composables/use-theme-preference'
   import { computed } from 'vue'
 
@@ -126,11 +137,10 @@
   }
 
   .options {
-    inline-size: var(--theme-select-width);
+    position-try-order: most-height;
     inline-size: anchor-size(width, var(--theme-select-width));
     max-inline-size: calc(100dvi - 2 * var(--ui-spacing-lg));
     max-block-size: calc(100% - 2 * var(--ui-spacing-sm));
-    overflow: auto;
     padding: var(--ui-spacing-xs);
     border: var(--ui-outline);
     border-radius: var(--ui-radius-card);
@@ -181,14 +191,22 @@
     }
   }
 
-  .icon {
+  .option + .option {
+    margin-block-start: var(--ui-spacing-xs);
+  }
+
+  .cue {
     flex: none;
     display: inline-flex;
-    font-size: 1rem;
 
     &[data-state="open"] {
       rotate: 180deg;
     }
+  }
+
+  .icon {
+    flex: none;
+    font-size: 1rem;
   }
 
   .native {
@@ -204,12 +222,31 @@
   }
 
   .nativeSelect {
+    appearance: none;
     padding-block: var(--ui-spacing-sm);
-    padding-inline-start: calc(var(--ui-spacing-md) + 4.25em);
+    padding-inline: calc(var(--ui-spacing-md) + 4.25em) calc(1rem + var(--ui-spacing-lg));
     cursor: pointer;
   }
 
-  @supports (position-area: bottom) and (position-anchor: --theme-select) and selector(:popover-open) {
+  .nativeCue {
+    position: absolute;
+    inset-inline-end: var(--ui-spacing-md);
+    display: inline-flex;
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    .icon {
+      forced-color-adjust: none;
+      color: CanvasText;
+
+      .cue &, .nativeCue & {
+        color: ButtonText;
+      }
+    }
+  }
+
+  @supports (position-area: bottom) and (position-anchor: --theme-select) and (position-try-order: most-height) and selector(:popover-open) {
     .custom {
       display: block;
     }
