@@ -172,6 +172,8 @@ The direction is **warm, playful neobrutalism**: cream paper, rounded display ty
 
 ### How to use this file
 
+Open the [Pepega design reference](design/Pepega.fig) in OpenPencil for editable sign-in screens and examples of colours, type, and controls in both themes.
+
 1. Read this overview, the foundations, and the recipe for the affected page.
 2. Identify the user's task, the real data, and the states the change can reach.
 3. Build with the tokens and component contracts here. Check narrow layouts and both themes before adding decoration.
