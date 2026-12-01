@@ -4,6 +4,7 @@ import * as v from 'valibot'
 interface VerificationFeedback {
   message: string;
   needsNewCode: boolean;
+  isInvalidCode?: true;
 }
 
 const errorResponseSchema = v.object({ message: v.string() })
@@ -35,7 +36,8 @@ export function getTelegramVerificationFeedback(
       if (reason === 'Invalid verification code') {
         return {
           message: 'Incorrect code. Wait one minute, then check the code and try again.',
-          needsNewCode: false
+          needsNewCode: false,
+          isInvalidCode: true
         }
       }
     }

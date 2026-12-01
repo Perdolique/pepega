@@ -4,6 +4,7 @@
     :class="$style.component"
   >
     <button
+      ref="chip"
       :class="[$style.chip, { active: isTooltipVisible }]"
       @click="toggleTooltip"
     >
@@ -64,19 +65,11 @@
       </motion.div>
     </AnimatePresence>
 
-    <ConfirmationDialog
-      v-model="isConfirmationDialogVisible"
-      headerText="Delete Telegram Channel"
-      confirmButtonText="Delete"
-      @confirm="onDeleteChannel"
-    >
-      Are you sure you want to delete the channel "{{ channel.chatId }}"? This action cannot be undone.
-    </ConfirmationDialog>
-
     <VerificationDialog
       v-model="isVerificationDialogVisible"
       :chat-id="channel.chatId"
       :channel-id="channel.id"
+      @closed="emit('restoreFocus', chip)"
     />
   </div>
 </template>
@@ -86,26 +79,28 @@
   import { useIntersectionObserver } from '@vueuse/core'
   import type { TelegramChannelModel } from '~~/shared/models/telegram-channels'
   import { useClickOutside } from '~/composables/use-click-outside'
-  import { useDeleteTelegramChannel } from '~/composables/mutations/telegram/delete-channel'
-  import ConfirmationDialog from '~/components/dialogs/ConfirmationDialog.vue'
   import VerificationDialog from './VerificationDialog.vue'
   import { computed, ref, useTemplateRef, watch } from 'vue'
-
-  type Emits = (event: 'toggle', channelId: number | null) => void
 
   interface Props {
     channel: TelegramChannelModel;
     activeChannelId: number | null;
+    isDeletingChannel: boolean;
+  }
+
+  interface Emits {
+    toggle: [channelId: number | null];
+    requestDelete: [trigger: HTMLButtonElement | null];
+    restoreFocus: [trigger: HTMLButtonElement | null];
   }
 
   const { channel, activeChannelId } = defineProps<Props>()
   const emit = defineEmits<Emits>()
   const rootRef = useTemplateRef('rootRef')
+  const chip = useTemplateRef('chip')
   const menuRef = useTemplateRef('menuRef')
   const isTooltipVisible = computed(() => activeChannelId === channel.id)
   const rightAligned = ref(false)
-  const { mutate: deleteChannel, isPending: isDeletingChannel } = useDeleteTelegramChannel()
-  const isConfirmationDialogVisible = ref(false)
   const isVerificationDialogVisible = ref(false)
 
   const { pause, resume } = useIntersectionObserver(menuRef, ([entry]) => {
@@ -142,13 +137,8 @@
   }
 
   function showConfirmDialog() {
-    isConfirmationDialogVisible.value = true
-
+    emit('requestDelete', chip.value)
     hideTooltip()
-  }
-
-  function onDeleteChannel() {
-    deleteChannel(channel.id)
   }
 
   function openVerificationDialog() {

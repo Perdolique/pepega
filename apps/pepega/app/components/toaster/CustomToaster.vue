@@ -2,6 +2,8 @@
   <TransitionGroup
     name="toaster"
     tag="div"
+    aria-live="polite"
+    aria-relevant="additions"
     :class="$style.component"
   >
     <CustomToast
@@ -16,10 +18,24 @@
 </template>
 
 <script lang="ts" setup>
+  import { useStack } from '@vuetify/v0/composables'
+  import { watch, watchPostEffect } from 'vue'
   import useToaster from '~/composables/use-toaster'
+  import { useUserStore } from '~/stores/user'
   import CustomToast from './CustomToast.vue'
 
-  const { toasts } = useToaster()
+  const { toasts, showPendingToasts, clearToasts } = useToaster()
+  const { isActive: hasOpenOverlay } = useStack()
+  const userStore = useUserStore()
+
+  // Let each toast start its timer when it can be read outside the native dialog.
+  watchPostEffect(() => {
+    if (import.meta.client && !hasOpenOverlay.value) {
+      showPendingToasts()
+    }
+  })
+
+  watch(() => userStore.userId, clearToasts, { flush: 'sync' })
 </script>
 
 <style>

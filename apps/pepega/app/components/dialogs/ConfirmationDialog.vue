@@ -1,13 +1,16 @@
 <template>
   <ModalDialog
-    v-model="isOpened"
+    :model-value="isOpened"
     :title="headerText"
+    @update:model-value="close"
+    @closed="emit('closed')"
   >
     <slot />
 
     <div :class="$style.buttons">
       <SimpleButton
         variant="secondary"
+        autofocus
         :class="$style.button"
         @click="close"
       >
@@ -27,6 +30,7 @@
 <script lang="ts" setup>
   import SimpleButton from '~/components/SimpleButton.vue'
   import ModalDialog from './ModalDialog.vue'
+  import { watch } from 'vue'
 
   interface Props {
     readonly headerText: string;
@@ -34,27 +38,38 @@
     readonly cancelButtonText?: string;
   }
 
-  type Emits = (event: 'confirm') => void
-
-  const isOpened = defineModel<boolean>({
-    required: true
-  })
+  type Emits = (event: 'confirm' | 'closed') => void
 
   const {
     cancelButtonText = 'Cancel'
   } = defineProps<Props>()
 
   const emit = defineEmits<Emits>()
+  const isOpened = defineModel<boolean>({
+    required: true
+  })
+
+  let isClosing = false
 
   function close() {
+    isClosing = true
     isOpened.value = false
   }
 
   function emitConfirm() {
-    emit('confirm')
+    if (!isOpened.value || isClosing) {
+      return
+    }
 
     close()
+    emit('confirm')
   }
+
+  watch(isOpened, (opened) => {
+    if (opened) {
+      isClosing = false
+    }
+  }, { flush: 'sync' })
 </script>
 
 <style module>

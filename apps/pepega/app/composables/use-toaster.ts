@@ -13,6 +13,7 @@ const defaultDuration = 5000;
 
 export default function useToaster() {
   const toasts = useState<Toast[]>('toaster', () => []);
+  const pendingToasts = useState<Toast[]>('pending-toasts', () => []);
 
   function addToast({
     message,
@@ -26,12 +27,24 @@ export default function useToaster() {
 
     const id = crypto.randomUUID();
 
-    toasts.value.unshift({
+    pendingToasts.value.unshift({
       id,
       message,
       title,
       duration
     });
+  }
+
+  function showPendingToasts() {
+    if (pendingToasts.value.length > 0) {
+      toasts.value.unshift(...pendingToasts.value)
+      pendingToasts.value = []
+    }
+  }
+
+  function clearToasts() {
+    pendingToasts.value = []
+    toasts.value = []
   }
 
   function removeToast(id: string) {
@@ -45,6 +58,8 @@ export default function useToaster() {
   return {
     toasts,
     addToast,
+    showPendingToasts,
+    clearToasts,
     removeToast
   }
 }

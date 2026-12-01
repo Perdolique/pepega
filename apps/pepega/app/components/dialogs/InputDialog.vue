@@ -1,7 +1,9 @@
 <template>
   <ModalDialog
-    v-model="isOpened"
+    :model-value="isOpened"
     :title="headerText"
+    @update:model-value="close"
+    @closed="emit('closed')"
   >
     <form
       :class="$style.form"
@@ -22,7 +24,7 @@
         <SimpleButton
           variant="secondary"
           type="button"
-          @click="handleCancelClick"
+          @click="close"
         >
           Cancel
         </SimpleButton>
@@ -50,37 +52,44 @@
     readonly initialValue?: string;
   }
 
-  type Emits = (event: 'submit', input: string) => void
+  interface Emits {
+    submit: [input: string];
+    closed: [];
+  }
 
   const { initialValue = '' } = defineProps<Props>()
   const emit = defineEmits<Emits>()
-  const input = ref(initialValue)
-
   const isOpened = defineModel<boolean>({
     required: true
   })
 
-  function handleCancelClick() {
+  const input = ref(initialValue)
+  let isClosing = false
+
+  function close() {
+    isClosing = true
     isOpened.value = false
   }
 
   function handleSubmit() {
-    if (input.value !== '') {
-      emit('submit', input.value)
-
-      isOpened.value = false
+    if (!isOpened.value || isClosing || input.value === '') {
+      return
     }
+
+    close()
+    emit('submit', input.value)
   }
 
   // Reset form when dialog is opened
   watch(isOpened, (opened) => {
     if (opened) {
+      isClosing = false
       // Reset input field to initial value
       if (input.value !== initialValue) {
         input.value = initialValue
       }
     }
-  })
+  }, { flush: 'sync' })
 </script>
 
 <style module>
