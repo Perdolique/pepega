@@ -17,5 +17,11 @@ export default defineEventHandler(async (
   const draftId = prepareTelegramDraftResponse(event)
   const { notificationId, message } = await readValidatedBody(event, bodySchema)
   const { db, userId } = event.context
-  return startTelegramDraft(db, { userId, draftId, notificationId, message })
+
+  return startTelegramDraft(db, {
+    userId,
+    draftId,
+    notificationId,
+    message
+  })
 })

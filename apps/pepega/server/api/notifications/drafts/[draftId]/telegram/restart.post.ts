@@ -10,5 +10,11 @@ export default defineEventHandler(async (
   const draftId = prepareTelegramDraftResponse(event)
   const { attemptId } = await readValidatedBody(event, attemptBody)
   const { db, userId } = event.context
-  return changeTelegramAttempt(db, { userId, draftId, attemptId, action: 'restart' })
+
+  return changeTelegramAttempt(db, {
+    userId,
+    draftId,
+    attemptId,
+    action: 'restart'
+  })
 })

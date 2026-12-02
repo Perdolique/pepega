@@ -30,9 +30,14 @@ vi.mock(import('nuxt/server'), async (importOriginal) => {
   // The standalone portable runtime has no Nuxt build to inject this configuration.
   return {
     ...nuxt,
+
     useRuntimeConfig: () => {
       const config = nuxt.useRuntimeConfig()
-      return { ...config, public: { telegramBotName: botName } }
+
+      return {
+        ...config,
+        public: { telegramBotName: botName }
+      }
     }
   }
 })
@@ -47,10 +52,16 @@ const draftResponseFields = v.looseObject({
 
 function parseStartLink(startUrl: string | null) {
   assert.ok(startUrl, 'A pending draft should have a start link')
+
   const url = new URL(startUrl)
   const token = url.searchParams.get('start')
+
   assert.ok(token, 'The start link should include a Telegram token')
-  return { url, token }
+
+  return {
+    url,
+    token
+  }
 }
 
 function expectFiveMinuteDeadline(expiresAt: string, before: number, after: number) {
@@ -64,11 +75,13 @@ describe('the Telegram draft API with PostgreSQL', () => {
   const ownerId = randomUUID()
   const otherId = randomUUID()
   const userIds: string[] = [ownerId, otherId]
+
   const twitchChannel = {
     broadcasterId: '182070532',
     login: 'telegram_draft_owner',
     displayName: 'Telegram Draft Owner'
   }
+
   const message = 'We are live with a new announcement'
   const originalNeonEndpoint = neonConfig.fetchEndpoint
   let baseUrl: URL
@@ -93,20 +106,28 @@ describe('the Telegram draft API with PostgreSQL', () => {
     expect(response.status).toBe(204)
 
     assert.ok(cookie, 'The test session should set a cookie')
+
     return cookie
   }
 
   function requestDraft(draftId: string, route: '' | '/cancel' | '/restart', init?: RequestInit) {
     const path = `/api/notifications/drafts/${draftId}/telegram${route}`
     const url = new URL(path, baseUrl)
+
     return fetch(url, init)
   }
 
   function requestWithBody(cookie: string, body: object, method: 'PUT' | 'POST' = 'PUT'): RequestInit {
     const json = JSON.stringify(body)
+
     return {
       method,
-      headers: { cookie, 'content-type': 'application/json' },
+
+      headers: {
+        cookie,
+        'content-type': 'application/json'
+      },
+
       body: json
     }
   }
@@ -116,13 +137,16 @@ describe('the Telegram draft API with PostgreSQL', () => {
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
 
     const body: unknown = await response.json()
+
     return v.parse(draftResponseFields, body)
   }
 
   async function readDatabaseTime() {
     const result = await db.execute(sql`select floor(extract(epoch from clock_timestamp()) * 1000)::float8 as milliseconds`)
     const milliseconds = result.rows[0]?.milliseconds
+
     assert.ok(typeof milliseconds === 'number', 'PostgreSQL should return its clock in milliseconds')
+
     return milliseconds
   }
 
@@ -138,6 +162,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
         telegramChannel: true
       }
     })
+
     return delivery
   }
 
@@ -157,20 +182,25 @@ describe('the Telegram draft API with PostgreSQL', () => {
         id: draftId
       }
     })
+
     assert.ok(draft, 'The fixture draft should exist')
+
     return draft.senderId
   }
 
   beforeAll(async () => {
     // oxlint-disable-next-line node/no-process-env
     const databaseUrl = process.env.PEPEGA_TELEGRAM_TEST_DATABASE_URL
+
     // oxlint-disable-next-line node/no-process-env
     const neonEndpoint = process.env.PEPEGA_TELEGRAM_TEST_NEON_ENDPOINT
+
     assert.ok(databaseUrl && neonEndpoint, 'Set PEPEGA_TELEGRAM_TEST_DATABASE_URL and PEPEGA_TELEGRAM_TEST_NEON_ENDPOINT')
 
     const testDatabase = new URL(databaseUrl)
     const endpoint = new URL(neonEndpoint)
     const databaseName = 'pepega_telegram_integration'
+
     assert.equal(testDatabase.pathname, `/${databaseName}`)
     assert.equal(endpoint.origin, `http://127.0.0.1:${endpoint.port}`)
     assert.equal(endpoint.pathname, '/sql')
@@ -179,10 +209,12 @@ describe('the Telegram draft API with PostgreSQL', () => {
     vi.stubEnv('LOCAL_DATABASE', undefined)
     vi.stubEnv('SESSION_SECRET', 'telegram-draft-integration-session-secret')
     vi.stubEnv('ENCRYPTION_KEY', encryptionKey)
+
     neonConfig.fetchEndpoint = neonEndpoint
     db = createDatabase()
 
     const connected = await db.execute(sql`select current_database() as name`)
+
     assert.equal(connected.rows[0]?.name, databaseName)
 
     cleanup = async () => {
@@ -191,24 +223,55 @@ describe('the Telegram draft API with PostgreSQL', () => {
     }
 
     await db.insert(tables.users).values([
-      { id: ownerId, isStreamer: true },
-      { id: otherId, isStreamer: true }
+      {
+        id: ownerId,
+        isStreamer: true
+      },
+      {
+        id: otherId,
+        isStreamer: true
+      }
     ])
+
     const streamers = await db.insert(tables.streamers).values([
-      { ...twitchChannel, userId: ownerId },
-      { broadcasterId: '49416080', login: 'other_draft_streamer', userId: otherId }
-    ]).returning({ id: tables.streamers.id, userId: tables.streamers.userId })
+      {
+        ...twitchChannel,
+        userId: ownerId
+      },
+      {
+        broadcasterId: '49416080',
+        login: 'other_draft_streamer',
+        userId: otherId
+      }
+    ]).returning({
+      id: tables.streamers.id,
+      userId: tables.streamers.userId
+    })
+
     const ownerStreamer = streamers.find(({ userId }) => userId === ownerId)
     const otherStreamer = streamers.find(({ userId }) => userId === otherId)
+
     assert.ok(ownerStreamer && otherStreamer, 'Both fixture streamers should exist')
 
     const notifications = await db.insert(tables.notifications).values([
-      { streamerId: ownerStreamer.id, eventType: 'stream.online' },
-      { streamerId: otherStreamer.id, eventType: 'stream.online' }
-    ]).returning({ id: tables.notifications.id, streamerId: tables.notifications.streamerId })
+      {
+        streamerId: ownerStreamer.id,
+        eventType: 'stream.online'
+      },
+      {
+        streamerId: otherStreamer.id,
+        eventType: 'stream.online'
+      }
+    ]).returning({
+      id: tables.notifications.id,
+      streamerId: tables.notifications.streamerId
+    })
+
     const notification = notifications.find(({ streamerId }) => streamerId === ownerStreamer.id)
     const otherNotification = notifications.find(({ streamerId }) => streamerId === otherStreamer.id)
+
     assert.ok(notification && otherNotification, 'Both fixture announcements should exist')
+
     notificationId = notification.id
     otherNotificationId = otherNotification.id
 
@@ -217,13 +280,17 @@ describe('the Telegram draft API with PostgreSQL', () => {
         type: 'telegram'
       }
     })
+
     assert.ok(provider, 'Apply the repository database migrations before running the integration suite')
+
     const [channel] = await db.insert(tables.telegramChannels).values({
       userId: ownerId,
       chatId: `@fixture_${ownerId}`,
       isVerified: true
     }).returning({ id: tables.telegramChannels.id })
+
     assert.ok(channel, 'The active Telegram channel should exist')
+
     await db.insert(tables.notificationDestinations).values({
       notificationId,
       providerId: provider.id,
@@ -232,8 +299,11 @@ describe('the Telegram draft API with PostgreSQL', () => {
       message: 'Existing live announcement',
       isActive: true
     })
+
     activeDelivery = await readActiveDelivery()
+
     const [active] = activeDelivery
+
     assert.equal(activeDelivery.length, 1)
     assert.ok(active?.isActive, 'The fixture destination should be active')
     assert.ok(active.notification?.isActive, 'The fixture announcement should be active')
@@ -241,34 +311,48 @@ describe('the Telegram draft API with PostgreSQL', () => {
     assert.ok(active.telegramChannel?.isVerified, 'The fixture Telegram channel should be verified')
 
     const app = createApp()
+
     app.use(toTestHandler(apiSessionCheck))
     app.use(toTestHandler(databaseMiddleware))
+
     const routes = createRouter()
     const route = '/api/notifications/drafts/:draftId/telegram'
+
     routes.get(route, toTestHandler(readDraftHandler))
     routes.put(route, toTestHandler(startDraftHandler))
     routes.post(`${route}/cancel`, toTestHandler(cancelDraftHandler))
     routes.post(`${route}/restart`, toTestHandler(restartDraftHandler))
+
     routes.post('/test-session/:userId', toTestHandler(defineEventHandler(async (event) => {
       const userId = getRouterParam(event, 'userId')
+
       assert.ok(userId && userIds.includes(userId), 'Only fixture users may sign in')
       await updateAppSession(event, { userId })
+
       event.res.status = 204
+
       return null
     })))
+
     app.use(routes)
 
     server = createServer(toNodeListener(app))
+
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
+
     const address = server.address()
+
     assert.ok(address && typeof address !== 'string', 'The HTTP test server should bind to a port')
+
     const origin = `http://127.0.0.1:${address.port}`
+
     baseUrl = new URL(origin)
 
     const sessions = await Promise.all([
       login(ownerId), login(ownerId), login(otherId)
     ])
+
     ownerCookie = sessions[0]
     secondOwnerCookie = sessions[1]
     otherCookie = sessions[2]
@@ -279,23 +363,36 @@ describe('the Telegram draft API with PostgreSQL', () => {
       if (server !== undefined) {
         const closeServer = server.close.bind(server)
         const close = promisify(closeServer)
+
         await close()
       }
+
       await cleanup?.()
     } finally {
       neonConfig.fetchEndpoint = originalNeonEndpoint
+
       vi.unstubAllEnvs()
     }
   })
 
   it('only lets the owner read or mutate a draft and start one for their notification', async () => {
     const draftId = randomUUID()
-    const input = { notificationId, message }
+
+    const input = {
+      notificationId,
+      message
+    }
+
     const ownerInput = requestWithBody(ownerCookie, input)
     const response = await requestDraft(draftId, '', ownerInput)
     const draft = await readSuccess(response)
     const attempt = { attemptId: draft.attemptId }
-    const foreignInput = { notificationId: otherNotificationId, message }
+
+    const foreignInput = {
+      notificationId: otherNotificationId,
+      message
+    }
+
     const otherOwnerInput = requestWithBody(otherCookie, foreignInput)
     const otherCommand = requestWithBody(otherCookie, attempt, 'POST')
     const unownedInput = requestWithBody(otherCookie, input)
@@ -310,6 +407,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
       requestDraft(missingDraftId, '', unownedInput),
       requestDraft(missingDraftId, '', { headers: { cookie: ownerCookie } })
     ])
+
     const statuses = responses.map(({ status }) => status)
 
     expect(statuses).toStrictEqual([401, 404, 404, 404, 404, 404, 404])
@@ -325,12 +423,30 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const otherDraftId = randomUUID()
     const otherMessage = '🎉'.repeat(250)
     const overLimit = `${otherMessage}A`
-    const payload = { notificationId, message }
+
+    const payload = {
+      notificationId,
+      message
+    }
+
     const input = requestWithBody(ownerCookie, payload)
     const duplicateInput = requestWithBody(secondOwnerCookie, payload)
-    const otherInput = requestWithBody(ownerCookie, { notificationId, message: otherMessage })
-    const invalidInput = requestWithBody(ownerCookie, { notificationId, message: overLimit })
-    const outOfRangeInput = requestWithBody(ownerCookie, { notificationId: 2_147_483_648, message })
+
+    const otherInput = requestWithBody(ownerCookie, {
+      notificationId,
+      message: otherMessage
+    })
+
+    const invalidInput = requestWithBody(ownerCookie, {
+      notificationId,
+      message: overLimit
+    })
+
+    const outOfRangeInput = requestWithBody(ownerCookie, {
+      notificationId: 2_147_483_648,
+      message
+    })
+
     const [invalid, outOfRange] = await Promise.all([
       requestDraft(otherDraftId, '', invalidInput),
       requestDraft(otherDraftId, '', outOfRangeInput)
@@ -340,11 +456,13 @@ describe('the Telegram draft API with PostgreSQL', () => {
     expect(outOfRange.status).toBe(400)
 
     const before = await readDatabaseTime()
+
     const [firstResponse, secondResponse, duplicateResponse] = await Promise.all([
       requestDraft(draftId, '', input),
       requestDraft(otherDraftId, '', otherInput),
       requestDraft(draftId, '', duplicateInput)
     ])
+
     const after = await readDatabaseTime()
     const first = await readSuccess(firstResponse)
     const second = await readSuccess(secondResponse)
@@ -352,6 +470,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const { token: secondToken } = parseStartLink(second.startUrl)
 
     expect(ownerCookie).not.toBe(secondOwnerCookie)
+
     expect(first).toStrictEqual({
       draftId,
       notificationId,
@@ -389,34 +508,62 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
     expect(conflicting.status).toBe(409)
 
-    const wrongBot = await claimTelegramAttempt(db, { token, senderId: '12345', botName: '@other_bot' })
+    const wrongBot = await claimTelegramAttempt(db, {
+      token,
+      senderId: '12345',
+      botName: '@other_bot'
+    })
 
     expect(wrongBot).toBeNull()
 
     const senderIds = ['12345', '54321']
-    const pendingClaims = senderIds.map((senderId) => claimTelegramAttempt(db, { token, senderId, botName }))
+
+    const pendingClaims = senderIds.map((senderId) => claimTelegramAttempt(db, {
+      token,
+      senderId,
+      botName
+    }))
+
     const claims = await Promise.all(pendingClaims)
-    const expectedClaim = { draftId, attemptId: first.attemptId, twitchChannel }
+
+    const expectedClaim = {
+      draftId,
+      attemptId: first.attemptId,
+      twitchChannel
+    }
+
     const successfulClaims = claims.filter((claim) => claim !== null)
 
     expect(successfulClaims).toStrictEqual([expectedClaim])
 
     const winningIndex = claims.findIndex((claim) => claim !== null)
     const winningSender = senderIds[winningIndex]
+
     assert.ok(winningSender, 'One sender should claim the attempt')
-    const retry = await claimTelegramAttempt(db, { token, senderId: winningSender, botName })
+
+    const retry = await claimTelegramAttempt(db, {
+      token,
+      senderId: winningSender,
+      botName
+    })
 
     expect(retry).toStrictEqual(expectedClaim)
 
     const recovery = { headers: { cookie: secondOwnerCookie } }
+
     const [choosingResponse, unaffectedResponse] = await Promise.all([
       requestDraft(draftId, '', recovery),
       requestDraft(otherDraftId, '', recovery)
     ])
+
     const choosing = await readSuccess(choosingResponse)
     const unaffected = await readSuccess(unaffectedResponse)
 
-    expect(choosing).toMatchObject({ status: 'choosing', attemptId: first.attemptId })
+    expect(choosing).toMatchObject({
+      status: 'choosing',
+      attemptId: first.attemptId
+    })
+
     expect(unaffected).toStrictEqual(second)
 
     await expectActiveDeliveryUnchanged()
@@ -424,26 +571,45 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
   it('cancels a claimed attempt with uppercase UUIDs and rejects stale commands after restart', async () => {
     const draftId = randomUUID()
-    const input = requestWithBody(ownerCookie, { notificationId, message })
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message
+    })
+
     const initialResponse = await requestDraft(draftId, '', input)
     const initial = await readSuccess(initialResponse)
     const { token } = parseStartLink(initial.startUrl)
     const senderId = '12345'
-    const claimInput = { token, senderId, botName }
+
+    const claimInput = {
+      token,
+      senderId,
+      botName
+    }
+
     const claim = await claimTelegramAttempt(db, claimInput)
 
-    expect(claim).toStrictEqual({ draftId, attemptId: initial.attemptId, twitchChannel })
+    expect(claim).toStrictEqual({
+      draftId,
+      attemptId: initial.attemptId,
+      twitchChannel
+    })
 
     const uppercaseDraftId = draftId.toUpperCase()
     const uppercaseAttemptId = initial.attemptId.toUpperCase()
     const attempt = { attemptId: uppercaseAttemptId }
     const command = requestWithBody(secondOwnerCookie, attempt, 'POST')
-
     const cancelResponse = await requestDraft(uppercaseDraftId, '/cancel', command)
     const cancelled = await readSuccess(cancelResponse)
     const cancelledSender = await readDraftSender(draftId)
 
-    expect(cancelled).toMatchObject({ status: 'cancelled', attemptId: initial.attemptId, startUrl: null })
+    expect(cancelled).toMatchObject({
+      status: 'cancelled',
+      attemptId: initial.attemptId,
+      startUrl: null
+    })
+
     expect(cancelledSender).toBeNull()
 
     await expectActiveDeliveryUnchanged()
@@ -452,6 +618,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
       requestDraft(draftId, '/cancel', command),
       claimTelegramAttempt(db, claimInput)
     ])
+
     const repeated = await readSuccess(repeatedResponse)
 
     expect(repeated).toStrictEqual(cancelled)
@@ -460,7 +627,13 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const restartResponse = await requestDraft(draftId, '/restart', command)
     const restarted = await readSuccess(restartResponse)
 
-    expect(restarted).toMatchObject({ draftId, notificationId, message, status: 'waiting' })
+    expect(restarted).toMatchObject({
+      draftId,
+      notificationId,
+      message,
+      status: 'waiting'
+    })
+
     expect(restarted.attemptId).not.toBe(initial.attemptId)
     expect(restarted.startUrl).not.toBe(initial.startUrl)
 
@@ -482,14 +655,29 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
   it('restarts directly from choosing and lets a new sender claim the replacement link', async () => {
     const draftId = randomUUID()
-    const input = requestWithBody(ownerCookie, { notificationId, message })
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message
+    })
+
     const initialResponse = await requestDraft(draftId, '', input)
     const initial = await readSuccess(initialResponse)
     const { token } = parseStartLink(initial.startUrl)
-    const claimInput = { token, senderId: '12345', botName }
+
+    const claimInput = {
+      token,
+      senderId: '12345',
+      botName
+    }
+
     const claim = await claimTelegramAttempt(db, claimInput)
 
-    expect(claim).toStrictEqual({ draftId, attemptId: initial.attemptId, twitchChannel })
+    expect(claim).toStrictEqual({
+      draftId,
+      attemptId: initial.attemptId,
+      twitchChannel
+    })
 
     const command = requestWithBody(secondOwnerCookie, { attemptId: initial.attemptId }, 'POST')
     const before = await readDatabaseTime()
@@ -499,7 +687,13 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const { token: newToken } = parseStartLink(restarted.startUrl)
     const storedSender = await readDraftSender(draftId)
 
-    expect(restarted).toMatchObject({ draftId, notificationId, message, status: 'waiting' })
+    expect(restarted).toMatchObject({
+      draftId,
+      notificationId,
+      message,
+      status: 'waiting'
+    })
+
     expect(restarted.attemptId).not.toBe(initial.attemptId)
     expect(newToken).not.toBe(token)
 
@@ -510,35 +704,71 @@ describe('the Telegram draft API with PostgreSQL', () => {
     await expectActiveDeliveryUnchanged()
 
     const staleClaim = await claimTelegramAttempt(db, claimInput)
-    const newClaim = await claimTelegramAttempt(db, { token: newToken, senderId: '54321', botName })
+
+    const newClaim = await claimTelegramAttempt(db, {
+      token: newToken,
+      senderId: '54321',
+      botName
+    })
 
     expect(staleClaim).toBeNull()
-    expect(newClaim).toStrictEqual({ draftId, attemptId: restarted.attemptId, twitchChannel })
+
+    expect(newClaim).toStrictEqual({
+      draftId,
+      attemptId: restarted.attemptId,
+      twitchChannel
+    })
   })
 
   it('expires by the database clock, clears only expired senders and preserves the message on restart', async () => {
     const draftId = randomUUID()
     const freshDraftId = randomUUID()
-    const input = requestWithBody(ownerCookie, { notificationId, message: '' })
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message: ''
+    })
+
     const [initialResponse, freshResponse] = await Promise.all([
       requestDraft(draftId, '', input),
       requestDraft(freshDraftId, '', input)
     ])
+
     const initial = await readSuccess(initialResponse)
     const fresh = await readSuccess(freshResponse)
     const { token } = parseStartLink(initial.startUrl)
     const { token: freshToken } = parseStartLink(fresh.startUrl)
     const senderId = '12345'
     const freshSenderId = '54321'
-    const claimInput = { token, senderId, botName }
+
+    const claimInput = {
+      token,
+      senderId,
+      botName
+    }
+
     const [claim, freshClaim] = await Promise.all([
       claimTelegramAttempt(db, claimInput),
-      claimTelegramAttempt(db, { token: freshToken, senderId: freshSenderId, botName })
+      claimTelegramAttempt(db, {
+        token: freshToken,
+        senderId: freshSenderId,
+        botName
+      })
     ])
 
     expect(initial.message).toBe('')
-    expect(claim).toStrictEqual({ draftId, attemptId: initial.attemptId, twitchChannel })
-    expect(freshClaim).toStrictEqual({ draftId: freshDraftId, attemptId: fresh.attemptId, twitchChannel })
+
+    expect(claim).toStrictEqual({
+      draftId,
+      attemptId: initial.attemptId,
+      twitchChannel
+    })
+
+    expect(freshClaim).toStrictEqual({
+      draftId: freshDraftId,
+      attemptId: fresh.attemptId,
+      twitchChannel
+    })
 
     await db
       .update(tables.telegramConnectionDrafts)
@@ -550,14 +780,21 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const currentDatabaseTime = await readDatabaseTime()
     const earlierApplicationTime = currentDatabaseTime - 120_000
     const applicationClock = vi.spyOn(Date, 'now').mockReturnValue(earlierApplicationTime)
+
     try {
       const [expiredResponse, expiredClaim] = await Promise.all([
         requestDraft(draftId, '', { headers: { cookie: secondOwnerCookie } }),
         claimTelegramAttempt(db, claimInput)
       ])
+
       const expired = await readSuccess(expiredResponse)
 
-      expect(expired).toMatchObject({ status: 'expired', attemptId: initial.attemptId, startUrl: null })
+      expect(expired).toMatchObject({
+        status: 'expired',
+        attemptId: initial.attemptId,
+        startUrl: null
+      })
+
       expect(expiredClaim).toBeNull()
     } finally {
       applicationClock.mockRestore()
@@ -565,6 +802,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
     await expectActiveDeliveryUnchanged()
     await clearExpiredTelegramSenders(db)
+
     const [expiredSender, freshSender] = await Promise.all([
       readDraftSender(draftId),
       readDraftSender(freshDraftId)
@@ -577,13 +815,23 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const response = await requestDraft(draftId, '/restart', command)
     const restarted = await readSuccess(response)
     const { token: newToken } = parseStartLink(restarted.startUrl)
-    const replacementClaim = await claimTelegramAttempt(db, { token: newToken, senderId, botName })
+
+    const replacementClaim = await claimTelegramAttempt(db, {
+      token: newToken,
+      senderId,
+      botName
+    })
 
     expect(restarted.status).toBe('waiting')
     expect(restarted.message).toBe('')
     expect(restarted.attemptId).not.toBe(initial.attemptId)
     expect(newToken).not.toBe(token)
-    expect(replacementClaim).toStrictEqual({ draftId, attemptId: restarted.attemptId, twitchChannel })
+
+    expect(replacementClaim).toStrictEqual({
+      draftId,
+      attemptId: restarted.attemptId,
+      twitchChannel
+    })
 
     await expectActiveDeliveryUnchanged()
   })
@@ -591,10 +839,14 @@ describe('the Telegram draft API with PostgreSQL', () => {
   it('restores text containing a NUL and an unpaired UTF-16 surrogate exactly', async () => {
     const draftId = randomUUID()
     const originalText = 'Stream announcement\u0000 with an unpaired surrogate \uD800'
-    const input = requestWithBody(ownerCookie, { notificationId, message: originalText })
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message: originalText
+    })
+
     const initialResponse = await requestDraft(draftId, '', input)
     const initial = await readSuccess(initialResponse)
-
     const recoveryResponse = await requestDraft(draftId, '', { headers: { cookie: secondOwnerCookie } })
     const recovered = await readSuccess(recoveryResponse)
 
@@ -604,12 +856,18 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
   it('recovers the text after a key change and starts a fresh attempt', async () => {
     const draftId = randomUUID()
-    const input = requestWithBody(ownerCookie, { notificationId, message })
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message
+    })
+
     const initialResponse = await requestDraft(draftId, '', input)
     const initial = await readSuccess(initialResponse)
     const { token } = parseStartLink(initial.startUrl)
 
     vi.stubEnv('ENCRYPTION_KEY', 'telegram-draft-integration-replacement-key')
+
     try {
       const readResponse = await requestDraft(draftId, '', { headers: { cookie: secondOwnerCookie } })
       const failed = await readSuccess(readResponse)
@@ -631,7 +889,13 @@ describe('the Telegram draft API with PostgreSQL', () => {
       const restarted = await readSuccess(restartResponse)
       const { token: newToken } = parseStartLink(restarted.startUrl)
 
-      expect(restarted).toMatchObject({ draftId, notificationId, message, status: 'waiting' })
+      expect(restarted).toMatchObject({
+        draftId,
+        notificationId,
+        message,
+        status: 'waiting'
+      })
+
       expect(restarted.attemptId).not.toBe(failed.attemptId)
       expect(newToken).not.toBe(token)
 
