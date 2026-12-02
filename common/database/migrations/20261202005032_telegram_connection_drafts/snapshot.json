@@ -1,0 +1,491 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f3c7d235-9f9a-4bac-9fad-4161284e9d42",
+  "prevIds": [
+    "2b2d893e-21bb-48fc-9d2c-ea6f3b65a8ed"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "telegramConnectionDrafts"
+      ],
+      "writes": [
+        "s|tbl|public.telegramConnectionDrafts",
+        "n|tbl|public.telegramConnectionDrafts",
+        "e|tbl|public.telegramConnectionDrafts",
+        "n|rel|public.telegramConnectionDrafts",
+        "n|type|public.telegramConnectionDrafts",
+        "n|rel|public.telegramConnectionDrafts_pkey",
+        "n|rel|public.telegramConnectionDrafts_attemptId_key",
+        "n|rel|public.telegramConnectionDrafts_tokenHash_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "telegramConnectionDrafts",
+        "telegramConnectionDrafts_notificationId_index"
+      ],
+      "writes": [
+        "s|idx|public.telegramConnectionDrafts_notificationId_index",
+        "n|idx|public.telegramConnectionDrafts_notificationId_index",
+        "e|idx|public.telegramConnectionDrafts_notificationId_index",
+        "n|rel|public.telegramConnectionDrafts_notificationId_index"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.notificationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "telegramConnectionDrafts",
+        "telegramConnectionDrafts_userId_index"
+      ],
+      "writes": [
+        "s|idx|public.telegramConnectionDrafts_userId_index",
+        "n|idx|public.telegramConnectionDrafts_userId_index",
+        "e|idx|public.telegramConnectionDrafts_userId_index",
+        "n|rel|public.telegramConnectionDrafts_userId_index"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.userId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "telegramConnectionDrafts",
+        "telegramConnectionDrafts_expiresAt_index"
+      ],
+      "writes": [
+        "s|idx|public.telegramConnectionDrafts_expiresAt_index",
+        "n|idx|public.telegramConnectionDrafts_expiresAt_index",
+        "e|idx|public.telegramConnectionDrafts_expiresAt_index",
+        "n|rel|public.telegramConnectionDrafts_expiresAt_index"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.expiresAt"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "telegramConnectionDrafts"
+      ],
+      "writes": [
+        "s|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_userId_users_id_fkey",
+        "n|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_userId_users_id_fkey",
+        "e|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_userId_users_id_fkey",
+        "n|con|public.telegramConnectionDrafts.telegramConnectionDrafts_userId_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.userId",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "telegramConnectionDrafts"
+      ],
+      "writes": [
+        "s|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_notificationId_notifications_id_fkey",
+        "n|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_notificationId_notifications_id_fkey",
+        "e|fk|public.telegramConnectionDrafts.telegramConnectionDrafts_notificationId_notifications_id_fkey",
+        "n|con|public.telegramConnectionDrafts.telegramConnectionDrafts_notificationId_notifications_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.notificationId",
+        "n|col|public.notifications.id",
+        "e|uniqueness|public.notifications.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "telegramConnectionDrafts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "userId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "notificationId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "attemptId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "botName",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "tokenHash",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "encryptedToken",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "expiresAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "status",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'waiting'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "senderId",
+        "type": "varchar",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "candidate",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_notificationId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "notificationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_userId_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_expiresAt_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "expiresAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"senderId\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_userId_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_notificationId_notifications_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "notificationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "notifications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_attemptId_key",
+        "nameExplicit": false,
+        "columns": [
+          "attemptId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_tokenHash_key",
+        "nameExplicit": false,
+        "columns": [
+          "tokenHash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

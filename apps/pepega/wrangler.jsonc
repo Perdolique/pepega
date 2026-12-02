@@ -46,6 +46,7 @@
       "name": "pepega-staging",
       "preview_urls": true,
       "workers_dev": true,
+      "triggers": { "crons": ["0 * * * *"] },
 
       "vars": {
         "WEBHOOK_BASE_URL": "https://pooque-staging.pepega.app/",
@@ -63,6 +64,7 @@
       "name": "pepega",
       "preview_urls": false,
       "workers_dev": false,
+      "triggers": { "crons": ["0 * * * *"] },
 
       "vars": {
         "WEBHOOK_BASE_URL": "https://pooque.pepega.app/",

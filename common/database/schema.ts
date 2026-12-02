@@ -1,7 +1,7 @@
 import { limits } from './constants'
 import { sql } from 'drizzle-orm'
-import { boolean, index, integer, jsonb, pgTable, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
-import type { NotificationDestinationConfig, NotificationProviderType } from './types'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+import type { NotificationDestinationConfig, NotificationProviderType, TelegramAttemptStatus, TelegramDraftCandidate } from './types'
 
 /**
  * Users table
@@ -319,6 +319,61 @@ export const notifications = pgTable('notifications', {
     .defaultNow()
 }, (table) => [
   unique().on(table.streamerId, table.eventType)
+])
+
+// A draft keeps its identity and message when its current attempt is replaced.
+export const telegramConnectionDrafts = pgTable('telegramConnectionDrafts', {
+  id: uuid().primaryKey(),
+
+  userId:
+    uuid()
+    .notNull()
+    .references(() => users.id, {
+      onDelete: 'cascade',
+      onUpdate: 'cascade'
+    }),
+
+  notificationId:
+    integer()
+    .notNull()
+    .references(() => notifications.id, {
+      onDelete: 'cascade',
+      onUpdate: 'cascade'
+    }),
+
+  // JSON string encoding keeps all accepted UTF-16 code units intact.
+  message: text().notNull(),
+
+  attemptId:
+    uuid()
+    .notNull()
+    .unique(),
+
+  botName: varchar().notNull(),
+
+  tokenHash:
+    varchar()
+    .notNull()
+    .unique(),
+
+  encryptedToken: varchar().notNull(),
+
+  expiresAt:
+    timestamp({ withTimezone: true })
+    .notNull(),
+
+  status:
+    varchar()
+    .$type<TelegramAttemptStatus>()
+    .notNull()
+    .default('waiting'),
+
+  senderId: varchar(),
+  candidate: jsonb().$type<TelegramDraftCandidate>()
+}, (table) => [
+  index().on(table.notificationId),
+  index().on(table.userId),
+  index().on(table.expiresAt).where(sql`${table.senderId} is not null`)
 ])
 
 /**
