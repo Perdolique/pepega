@@ -1,6 +1,19 @@
 import { limits } from './constants'
 import { sql } from 'drizzle-orm'
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
+
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar
+} from 'drizzle-orm/pg-core'
 
 import type {
   NotificationDestinationConfig,
@@ -375,10 +388,13 @@ export const telegramConnectionDrafts = pgTable('telegramConnectionDrafts', {
     .default('waiting'),
 
   senderId: varchar(),
+  pickerMessageId: integer(),
+  lastSentUpdateId: bigint({ mode: 'number' }),
   candidate: jsonb().$type<TelegramDraftCandidate>()
 }, (table) => [
   index().on(table.notificationId),
   index().on(table.userId),
+  unique('telegram_draft_bot_sender_picker_unique').on(table.botName, table.senderId, table.pickerMessageId),
   index().on(table.expiresAt).where(sql`${table.senderId} is not null`)
 ])
 

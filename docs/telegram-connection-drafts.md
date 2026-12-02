@@ -59,17 +59,37 @@ to get a new link.
 
 ## Bot claim and confirmation
 
-The private webhook in [#398](https://github.com/Perdolique/pepega/issues/398)
-must authenticate the update before calling
-`claimTelegramAttempt(db, { token, senderId, botName })`. Supply the numeric
-sender ID as a decimal string and the configured bot name including its leading
-`@`. A successful claim returns `draftId`, `attemptId` and `twitchChannel`.
-An expired link, a superseded attempt, another sender or another bot returns
-`null`. Keep the start payload and the full link out of logs and analytics.
+The webhook Worker accepts `POST /telegram/webhook`. It authenticates Telegram's
+secret header and handles a private `/start` from the sender. A valid link shows
+the Twitch channel and offers two buttons. **Choose channel** asks Telegram to
+grant posting rights. **Bot already installed** asks for a channel without
+changing its permissions. Both allow channels without a public username.
 
-Cancelling or replacing an attempt clears its sender ID. The hourly Worker
-schedule clears the IDs of expired attempts and retains their draft text and
-status. The expiry check in the update protects a concurrent restart.
+The first private start message ID identifies the two buttons for that attempt.
+The installation button uses the positive ID and the existing-bot button its
+negative. Resolve a later choice against the bot, sender and live attempt.
+A new start from the same person reopens the same pair. After a restart, the old
+IDs no longer match the live attempt in Pepega. Telegram can still show the old
+keyboard and grant the bot permissions before Pepega receives the selection.
+A lost Telegram response can produce a second keyboard with the same IDs.
+The hourly cleanup clears expired sender IDs.
+
+### Register the webhook
+
+Set a separate `TELEGRAM_WEBHOOK_SECRET` on each webhook Worker. Use a random
+URL-safe secret (for example 32 random bytes encoded as base64url). After the
+database migration and Worker deployment, run `vp run telegram:register-webhook staging`.
+The command accepts `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` from the
+environment or prompts with hidden input in an interactive terminal. Before
+registering, it checks that the webhook Worker accepts the supplied secret.
+
+Staging uses `@pepega_app_test_bot` on `pooque-staging.pepega.app`. At production
+rollout, use the `production` argument for `@pepega_app_bot` on `pooque.pepega.app`.
+Registration checks the bot identity and the final subscription to `message` and
+`my_chat_member`. If another webhook is already registered, the command stops
+before changing it.
+
+### Website confirmation
 
 The following contract is for [#400](https://github.com/Perdolique/pepega/issues/400).
 After verifying the selected Telegram channel, match the current attempt, sender,

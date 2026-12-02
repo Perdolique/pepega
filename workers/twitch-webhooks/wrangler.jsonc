@@ -13,7 +13,14 @@
   ],
 
   "observability": {
-    "enabled": true
+    "enabled": true,
+
+    // Outbound Telegram URLs contain the bot token in the path.
+    "traces": { "enabled": false }
+  },
+
+  "vars": {
+    "TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
   },
 
   "routes": [{
@@ -32,6 +39,10 @@
 
   "env": {
     "staging": {
+      "vars": {
+        "TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
+      },
+
       "routes": [{
         "pattern": "pooque-staging.pepega.app",
         "custom_domain": true
@@ -44,6 +55,10 @@
     },
 
     "production": {
+      "vars": {
+        "TELEGRAM_BOT_NAME": "@pepega_app_bot"
+      },
+
       "routes": [{
         "pattern": "pooque.pepega.app",
         "custom_domain": true

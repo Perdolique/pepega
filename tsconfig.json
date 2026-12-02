@@ -14,5 +14,5 @@
     "target": "ESNext",
     "types": ["node"]
   },
-  "include": ["common/**/*.ts", "apps/pepega/shared/**/*.ts"]
+  "include": ["common/**/*.ts", "apps/pepega/shared/**/*.ts", "tools/**/*.ts"]
 }
