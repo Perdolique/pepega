@@ -95,7 +95,13 @@
   const recoveryTarget = useTemplateRef('recoveryTarget')
   const queryOptions = getTelegramChannels()
   const { data: channels, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-  const { hasError } = useQueryFeedback({ error, isFetching, queryKey: queryOptions.queryKey })
+
+  const { hasError } = useQueryFeedback({
+    error,
+    isFetching,
+    queryKey: queryOptions.queryKey
+  })
+
   const isInitialLoading = computed(() => isPending.value && !hasError.value)
   const hasLoadedChannels = computed(() => channels.value !== undefined)
   const { mutate: addChannel, isPending: isAddingChannel } = useAddTelegramChannel()
@@ -112,6 +118,7 @@
 
   function openAddDialog(event: MouseEvent) {
     const trigger = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+
     addTrigger.value = trigger
     isAddOpen.value = true
   }
@@ -126,23 +133,27 @@
     if (channelToDelete.value) {
       // The optimistic update removes the chip, possibly before the dialog has finished closing.
       deleteTrigger.value = null
+
       deleteChannel(channelToDelete.value.id)
     }
   }
 
   function focusAfterDialog(trigger: HTMLButtonElement | null) {
     const target = trigger?.isConnected && !trigger.disabled ? trigger : recoveryTarget.value
+
     target?.focus({ preventScroll: true })
   }
 
   function restoreDeleteFocus() {
     focusAfterDialog(deleteTrigger.value)
+
     channelToDelete.value = undefined
     deleteTrigger.value = null
   }
 
   function restoreAddFocus() {
     focusAfterDialog(addTrigger.value)
+
     addTrigger.value = null
   }
 

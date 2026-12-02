@@ -12,6 +12,7 @@ function createParamsEvent(id: string) : RequestEvent {
     req: new Request(`https://pepega.test/items/${id}`),
     url: new URL(`https://pepega.test/items/${id}`),
     res: { headers: new Headers() },
+
     context: {
       params: { id },
       userId: 'test-user',

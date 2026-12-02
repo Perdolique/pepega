@@ -20,7 +20,7 @@ export const useTwitchSubscriptionsStore = defineStore('twitch-subscriptions', (
         subscriptions.value.set(subscription.id, subscription)
       }
     } catch (error) {
-      logger.error('Error fetching subscriptions:', error);
+      logger.error('Error fetching subscriptions:', error)
     } finally {
       isFetching.value = false
     }
@@ -34,7 +34,7 @@ export const useTwitchSubscriptionsStore = defineStore('twitch-subscriptions', (
 
       subscriptions.value.delete(subscriptionId)
     } catch (error) {
-      logger.error('Error deleting subscription:', error);
+      logger.error('Error deleting subscription:', error)
     }
   }
 

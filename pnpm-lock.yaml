@@ -233,6 +233,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.0)
+      worsier:
+        specifier: 3.10.2
+        version: 3.10.2
 
   apps/pepega:
     devDependencies:
@@ -4889,6 +4892,55 @@ packages:
   workerd@1.20261129.1:
     resolution: {integrity: sha512-ASqCkTnd53qhWVKaqkPHOS/KbzaO8ps58nMuvRxfKsQOaXvzf0ncoyCdODEW+ond8tUHArF8Y9h2zfYqXcm8jw==}
     engines: {node: '>=16'}
+    hasBin: true
+
+  worsier-darwin-arm64@3.10.2:
+    resolution: {integrity: sha512-15o5I/ds+zbVwEgiuNDRlwIdXPtw5xSaO0vJI+2F8aXJmibdlgI24BW4yvFuP8/Rvy49dIvMKfPQoLs9nN714w==}
+    cpu: [arm64]
+    os: [darwin]
+
+  worsier-darwin-x64@3.10.2:
+    resolution: {integrity: sha512-ilneaGysebyvTnIO3MwsWCURfP+WSs+ZMV8/ZP/pDGe5dVlrM5jnlJuxPLfBQaEpngqFVW/N/pZ0OMJtnJBLbg==}
+    cpu: [x64]
+    os: [darwin]
+
+  worsier-linux-arm64-gnu@3.10.2:
+    resolution: {integrity: sha512-viU+pUg8cO2U4Pz3BM8ibS8KhvOV0nobX1yhEwQcCtunx5QCRlXzvV7DvBQ7iUhNyWTAuLmVkDcTvSQOEil5Hg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  worsier-linux-arm64-musl@3.10.2:
+    resolution: {integrity: sha512-wXz9CY9bn0GrqGYFQzE7L9HWiq/U2JtFw7kR4SVphdIPoHqkCP+W+a9gep0l70G1arylrV1yaJ4THjB0Rze50g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  worsier-linux-x64-gnu@3.10.2:
+    resolution: {integrity: sha512-+zUQbq77aabjefbhg/SpLPAiJslVIbCghTlPd16OyIQAYV8hiMyXRLqRKeYjIfPz89hnF2xqYm9XdaabmGJMYQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  worsier-linux-x64-musl@3.10.2:
+    resolution: {integrity: sha512-Z4q2jrFUJ/+wXBF+Q3CvRt+nRFVCUmVUFODNIEgWJmRpj8tZe+eJvswzA1klXseq1eUuD9tTP62Z9oFCQ6d8Bg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  worsier-win32-arm64-msvc@3.10.2:
+    resolution: {integrity: sha512-63EkuotNPA+Gi9L01xGRLhqmR+AupOOtfThenRX1s9VHLnGcDmXWFUkn5vGGC1WHG+CPXahmKb1A1/QmC/bsrg==}
+    cpu: [arm64]
+    os: [win32]
+
+  worsier-win32-x64-msvc@3.10.2:
+    resolution: {integrity: sha512-snGLjduZloyUgPRzGHAI9DQDXvb1QIITMX+rGDXsKm6zOFIUghxqGX37Nz/zw23vcbY1GmzbzdGEi4lYTddapQ==}
+    cpu: [x64]
+    os: [win32]
+
+  worsier@3.10.2:
+    resolution: {integrity: sha512-ie5vsnkZlkmsd/l5rSvXb0bLr2/6xOEBOLHU/FDmVqCkYlqtTcYS+UbbXD2QDsgDX0zOZAOkcXtbJGoqxaojOw==}
+    engines: {node: '>=24.0.0'}
     hasBin: true
 
   wrangler@4.170.0:
@@ -9600,6 +9652,41 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20261129.1
       '@cloudflare/workerd-linux-arm64': 1.20261129.1
       '@cloudflare/workerd-windows-64': 1.20261129.1
+
+  worsier-darwin-arm64@3.10.2:
+    optional: true
+
+  worsier-darwin-x64@3.10.2:
+    optional: true
+
+  worsier-linux-arm64-gnu@3.10.2:
+    optional: true
+
+  worsier-linux-arm64-musl@3.10.2:
+    optional: true
+
+  worsier-linux-x64-gnu@3.10.2:
+    optional: true
+
+  worsier-linux-x64-musl@3.10.2:
+    optional: true
+
+  worsier-win32-arm64-msvc@3.10.2:
+    optional: true
+
+  worsier-win32-x64-msvc@3.10.2:
+    optional: true
+
+  worsier@3.10.2:
+    optionalDependencies:
+      worsier-darwin-arm64: 3.10.2
+      worsier-darwin-x64: 3.10.2
+      worsier-linux-arm64-gnu: 3.10.2
+      worsier-linux-arm64-musl: 3.10.2
+      worsier-linux-x64-gnu: 3.10.2
+      worsier-linux-x64-musl: 3.10.2
+      worsier-win32-arm64-msvc: 3.10.2
+      worsier-win32-x64-msvc: 3.10.2
 
   wrangler@4.170.0(@types/node@26.6.11)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0)):
     dependencies:

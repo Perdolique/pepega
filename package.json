@@ -23,6 +23,8 @@
     "cf-typegen": "pnpm --filter @pepega/twitch-webhooks run cf-typegen",
     "deploy:production": "pnpm --filter @pepega/pepega run deploy:production",
     "deploy:staging": "pnpm --filter @pepega/pepega run deploy:staging",
+    "format": "worsier --write .",
+    "format:check": "worsier --check .",
     "lint:markdown": "markdownlint '**/*.md'",
     "lint:oxlint": "oxlint",
     "lint:oxlint:agent": "oxlint --format agent",
@@ -44,6 +46,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "taze": "21.3.0",
     "typescript": "catalog:",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "worsier": "3.10.2"
   }
 }

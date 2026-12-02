@@ -1,8 +1,8 @@
 import { $fetch } from 'ofetch'
 
 interface SendCodeParams {
-  code: string
-  channelId: string
+  code: string;
+  channelId: string;
 }
 
 export default function useTelegramChannelVerification() {

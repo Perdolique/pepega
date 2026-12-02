@@ -29,7 +29,7 @@ export default defineEventHandler(async (
     .where(
       and(
         eq(tables.notifications.eventType, type),
-        eq(tables.streamers.userId, userId),
+        eq(tables.streamers.userId, userId)
       )
     )
     .limit(1)

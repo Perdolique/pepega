@@ -40,8 +40,8 @@
 <script lang="ts" setup>
   import SimpleButton from '~/components/SimpleButton.vue'
   import TextInput from '~/components/TextInput.vue'
-  import ModalDialog from './ModalDialog.vue';
-  import { ref, watch } from 'vue';
+  import ModalDialog from './ModalDialog.vue'
+  import { ref, watch } from 'vue'
 
   interface Props {
     readonly headerText: string;
@@ -59,6 +59,7 @@
 
   const { initialValue = '' } = defineProps<Props>()
   const emit = defineEmits<Emits>()
+
   const isOpened = defineModel<boolean>({
     required: true
   })
@@ -84,6 +85,7 @@
   watch(isOpened, (opened) => {
     if (opened) {
       isClosing = false
+
       // Reset input field to initial value
       if (input.value !== initialValue) {
         input.value = initialValue

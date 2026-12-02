@@ -26,6 +26,7 @@ export interface User {
   readonly profile_image_url: string;
   readonly offline_image_url: string;
   readonly created_at: string;
+
   // "user:read:email" scope required
   readonly email?: string;
 }
@@ -40,7 +41,7 @@ interface Users {
   readonly data: User[];
 }
 
-export type UsersResponse = Users | UsersError;
+export type UsersResponse = Users | UsersError
 
 interface OAuthToken {
   readonly access_token: string;
@@ -55,4 +56,4 @@ interface OAuthTokenError {
   readonly message: string;
 }
 
-export type OAuthTokenResponse = OAuthToken | OAuthTokenError;
+export type OAuthTokenResponse = OAuthToken | OAuthTokenError

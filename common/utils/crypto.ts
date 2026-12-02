@@ -23,12 +23,16 @@ export async function encrypt(data: string, password: string) : Promise<string> 
   const encodedData = encoder.encode(data)
 
   const encrypted = await crypto.subtle.encrypt(
-    { name: ALGORITHM, iv },
+    {
+      name: ALGORITHM,
+      iv
+    },
     key,
     encodedData
   )
 
   const result = new Uint8Array(iv.length + new Uint8Array(encrypted).length)
+
   result.set(iv)
   result.set(new Uint8Array(encrypted), iv.length)
 
@@ -47,7 +51,10 @@ export async function decrypt(encryptedData: string, password: string) : Promise
   const encrypted = data.slice(IV_LENGTH)
 
   const decrypted = await crypto.subtle.decrypt(
-    { name: ALGORITHM, iv },
+    {
+      name: ALGORITHM,
+      iv
+    },
     key,
     encrypted
   )

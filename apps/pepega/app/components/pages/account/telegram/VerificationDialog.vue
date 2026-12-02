@@ -86,6 +86,7 @@
 
   const { channelId, chatId } = defineProps<Props>()
   const emit = defineEmits<Emits>()
+
   const isOpen = defineModel<boolean>({
     required: true
   })
@@ -96,6 +97,7 @@
   const codeInput = useTemplateRef('codeInput')
   const isCodeSent = ref(false)
   const isSendingCode = ref(false)
+
   // Keep the Verify request locked across openings while only its own form is disabled.
   const verifyingOpening = shallowRef<number>()
   const dialogOpening = shallowRef(0)
@@ -107,8 +109,8 @@
   const queryClient = useQueryClient()
   const userStore = useUserStore()
   const runtimeConfig = useRuntimeConfig()
-
   const isVerifying = computed(() => verifyingOpening.value !== undefined)
+
   const isVerificationDisabled = computed(
     () => !isCodeSent.value || verifyingOpening.value === dialogOpening.value
   )
@@ -116,6 +118,7 @@
   const isVerifyButtonDisabled = computed(
     () => isVerificationDisabled.value || isVerifying.value || code.value.length === 0
   )
+
   const isSendCodeDisabled = computed(() => isCodeSent.value || isSendingCode.value)
 
   function isCurrentOpening(opening: number) {
@@ -137,12 +140,14 @@
 
     isSendingCode.value = true
     sendError.value = ''
+
     clearVerificationError()
 
     try {
       await $fetch(`/api/telegram/channel/${channelId}/send-code`, {
         method: 'POST'
       })
+
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
       if (isCurrentSession && isCurrentOpening(opening)) {
@@ -150,6 +155,7 @@
       }
     } catch (error) {
       logger.error('Failed to send Telegram verification code', error)
+
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
       if (isCurrentSession && isCurrentOpening(opening)) {
@@ -169,6 +175,7 @@
     const opening = dialogOpening.value
 
     verifyingOpening.value = opening
+
     clearVerificationError()
 
     try {
@@ -179,6 +186,7 @@
           code: code.value
         }
       })
+
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
       if (!isCurrentSession) {
@@ -200,6 +208,7 @@
       }
     } catch (error) {
       logger.error('Failed to verify Telegram channel', error)
+
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
 
       if (!isCurrentSession || !isCurrentOpening(opening)) {
@@ -227,6 +236,7 @@
       event.target.value = value
 
       code.value = value
+
       if (hasInvalidCode.value) {
         clearVerificationError()
       }
@@ -241,6 +251,7 @@
 
   watch(isOpen, (opened) => {
     code.value = ''
+
     clearVerificationError()
 
     if (opened) {

@@ -11,6 +11,7 @@ import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
 const bodySchema = v.object({
   code: v.pipe(v.string(), v.nonEmpty())
 })
+
 export default defineEventHandler(async (
   event: ApiRequestEvent<{ body: v.InferInput<typeof bodySchema> }>
 ) : Promise<UserModel> => {

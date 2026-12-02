@@ -1,6 +1,6 @@
 import { ofetch } from 'ofetch'
-import type { PaginatedResponse } from './models/general';
-import type { EventSubscription, EventSubscriptionStatus, EventSubscriptionType } from './models/event-sub';
+import type { PaginatedResponse } from './models/general'
+import type { EventSubscription, EventSubscriptionStatus, EventSubscriptionType } from './models/event-sub'
 
 interface GetSubscriptionsStatusFilters {
   status?: EventSubscriptionStatus[];
@@ -13,7 +13,7 @@ interface GetSubscriptionsTypeFilters {
 }
 
 // You cannot specify both type and status in the same request.
-type GetSubscriptionsFilters = GetSubscriptionsStatusFilters | GetSubscriptionsTypeFilters;
+type GetSubscriptionsFilters = GetSubscriptionsStatusFilters | GetSubscriptionsTypeFilters
 
 interface GetSubscriptionsParams {
   token: string;
@@ -40,7 +40,7 @@ export async function getSubscriptions({ token, clientId, filters = {} } : GetSu
 
     headers: {
       Authorization: `Bearer ${token}`,
-      'Client-Id': clientId,
+      'Client-Id': clientId
     }
   })
 }
@@ -55,7 +55,7 @@ export async function deleteSubscription({ token, clientId, id } : DeleteSubscri
 
     headers: {
       Authorization: `Bearer ${token}`,
-      'Client-Id': clientId,
+      'Client-Id': clientId
     }
   })
 }

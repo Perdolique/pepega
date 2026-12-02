@@ -36,9 +36,9 @@ export function createDrizzleWebsocket(databaseUrl: string, isLocalDatabase = fa
 
   if (isLocalDatabase) {
     neonConfig.wsProxy = (host) => `${host}:5433/v1`
-    neonConfig.useSecureWebSocket = false;
-    neonConfig.pipelineTLS = false;
-    neonConfig.pipelineConnect = false;
+    neonConfig.useSecureWebSocket = false
+    neonConfig.pipelineTLS = false
+    neonConfig.pipelineConnect = false
   }
 
   const pool = new Pool({

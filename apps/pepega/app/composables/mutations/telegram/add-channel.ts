@@ -32,12 +32,18 @@ export function useAddTelegramChannel() {
 
       const queryKey = telegramQueryKeys.channels()
 
-      await queryClient.cancelQueries({ queryKey, exact: true })
+      await queryClient.cancelQueries({
+        queryKey,
+        exact: true
+      })
 
       const isSessionStillCurrent = isCurrentQueryUser(queryClient, context, userStore.userId)
 
       if (isSessionStillCurrent) {
-        await queryClient.invalidateQueries({ queryKey, exact: true })
+        await queryClient.invalidateQueries({
+          queryKey,
+          exact: true
+        })
       }
     }
   })

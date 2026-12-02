@@ -12,6 +12,7 @@ export function getByNotificationId(notificationId: number) {
       return $fetch<NotificationDestinationModel[]>('/api/notifications/destinations', {
         method: 'GET',
         signal,
+
         query: {
           notificationId
         }

@@ -51,8 +51,10 @@ describe('authentication', () => {
 
     router.post('/api/user/logout', toTestHandler(logoutHandler))
     router.post('/api/notifications', toTestHandler(createNotificationHandler))
+
     router.post('/session-login', toTestHandler(async (event) => {
       await updateAppSession(event, { userId: 'test-user' })
+
       event.res.status = 204
 
       return null
@@ -61,6 +63,7 @@ describe('authentication', () => {
     app.use(router)
 
     server = createServer(toNodeListener(app))
+
     server.listen(0, '127.0.0.1')
 
     await once(server, 'listening')
@@ -115,9 +118,15 @@ describe('authentication', () => {
     const login = await fetch(loginUrl, { method: 'POST' })
     const cookie = login.headers.getSetCookie().at(-1)?.split(';')[0]
     const notificationUrl = new URL('/api/notifications', url)
+
     const response = await fetch(notificationUrl, {
       method: 'POST',
-      headers: { cookie: cookie ?? '', 'content-type': 'application/json' },
+
+      headers: {
+        cookie: cookie ?? '',
+        'content-type': 'application/json'
+      },
+
       body: JSON.stringify({ eventType: 'invalid' })
     })
 
@@ -126,6 +135,7 @@ describe('authentication', () => {
 
   it('should reject a tampered session cookie', async () => {
     const privateUrl = new URL('/api/private', url)
+
     const response = await fetch(privateUrl, {
       headers: { cookie: 'pepeger=not-a-valid-session' }
     })
@@ -150,6 +160,7 @@ describe('authentication', () => {
       isAdmin: false,
       isStreamer: false
     })
+
     expect(findFirstUser).not.toHaveBeenCalled()
   })
 

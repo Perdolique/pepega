@@ -1,6 +1,7 @@
 import { H3, defineLazyEventHandler } from 'h3'
 
 const app = new H3()
+
 const onlineHandler = defineLazyEventHandler(async () => {
   const { default: handler } = await import('./online')
 
@@ -30,8 +31,8 @@ export default {
 declare module 'h3' {
   interface H3EventContext {
     cloudflare: {
-      env: Env
-      ctx: ExecutionContext
-    }
+      env: Env;
+      ctx: ExecutionContext;
+    };
   }
 }

@@ -57,17 +57,22 @@
   const selectedChannel = defineModel<number | null>({
     default: null
   })
-  const recoveryTarget = useTemplateRef('recoveryTarget')
 
+  const recoveryTarget = useTemplateRef('recoveryTarget')
   const queryOptions = getTelegramChannels()
   const { data: channels, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-  const { hasError } = useQueryFeedback({ error, isFetching, queryKey: queryOptions.queryKey })
+
+  const { hasError } = useQueryFeedback({
+    error,
+    isFetching,
+    queryKey: queryOptions.queryKey
+  })
+
   const isInitialLoading = computed(() => isPending.value && !hasError.value)
   const hasLoadedChannels = computed(() => channels.value !== undefined)
 
   const verifiedChannels = computed(() => {
     const result = []
-
     const loadedChannels = channels.value ?? []
 
     for (const channel of loadedChannels) {

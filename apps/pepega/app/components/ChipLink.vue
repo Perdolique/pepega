@@ -8,7 +8,7 @@
 </template>
 
 <script lang="ts" setup>
-  import type { NuxtLinkProps } from '#app';
+  import type { NuxtLinkProps } from '#app'
   import { NuxtLink } from '#components'
 
   defineProps<NuxtLinkProps>()

@@ -27,13 +27,17 @@ const state = vi.hoisted<{ user: { userId: string | null }; loggerError: ReturnT
 // oxlint-disable vitest/prefer-import-in-mock
 vi.mock('~/stores/user', () => ({ useUserStore: () => state.user }))
 vi.mock('@pepega/utils/logger', () => ({ createLogger: () => ({ error: state.loggerError }) }))
+
 // oxlint-enable vitest/prefer-import-in-mock
 vi.mock(import('ofetch'), async (importOriginal) => {
   const actual = await importOriginal()
   const fetchDouble = vi.fn<typeof actual.$fetch>()
   const fetchWithMethods = Object.assign(fetchDouble, actual.$fetch)
 
-  return { ...actual, $fetch: fetchWithMethods }
+  return {
+    ...actual,
+    $fetch: fetchWithMethods
+  }
 })
 
 let queryClient: ReturnType<typeof createAppQueryClient>
@@ -42,12 +46,38 @@ const fetchMock = vi.mocked($fetch)
 let stopWatching: () => void
 let scopes: EffectScope[]
 
-const firstChannel: TelegramChannelModel = { id: 1, chatId: 'first_channel', userId: 'alice', isVerified: true }
-const secondChannel: TelegramChannelModel = { id: 2, chatId: 'second_channel', userId: 'alice', isVerified: true }
+const firstChannel: TelegramChannelModel = {
+  id: 1,
+  chatId: 'first_channel',
+  userId: 'alice',
+  isVerified: true
+}
+
+const secondChannel: TelegramChannelModel = {
+  id: 2,
+  chatId: 'second_channel',
+  userId: 'alice',
+  isVerified: true
+}
+
 const channels = [firstChannel, secondChannel]
-const notification: NotificationModel = { id: 10, isActive: true }
-const firstDestination: NotificationDestinationModel = { id: 20, isActive: true, config: { type: 'telegram' } }
-const secondDestination: NotificationDestinationModel = { id: 21, isActive: true, config: { type: 'telegram' } }
+
+const notification: NotificationModel = {
+  id: 10,
+  isActive: true
+}
+
+const firstDestination: NotificationDestinationModel = {
+  id: 20,
+  isActive: true,
+  config: { type: 'telegram' }
+}
+
+const secondDestination: NotificationDestinationModel = {
+  id: 21,
+  isActive: true,
+  config: { type: 'telegram' }
+}
 
 function setup<T extends object>(composable: () => T) {
   const scope = effectScope()
@@ -60,7 +90,10 @@ function setup<T extends object>(composable: () => T) {
     throw new Error('Composable scope did not run')
   }
 
-  return { value, scope }
+  return {
+    value,
+    scope
+  }
 }
 
 function httpError(status: number, message?: string) {
@@ -86,8 +119,11 @@ describe('query cache', () => {
     scopes = []
     queryClient = createAppQueryClient(false)
     app = createApp({})
+
     app.use(VueQueryPlugin, { queryClient })
+
     stopWatching = watchQueryUser(queryClient, () => state.user.userId)
+
     fetchMock.mockReset()
     state.loggerError.mockClear()
   })
@@ -108,6 +144,7 @@ describe('query cache', () => {
     queryClient.setQueryData(telegramQueryKeys.channels(), channels)
 
     expect(serverClient.getQueryData(telegramQueryKeys.channels())).toBeUndefined()
+
     expect(queryClient.getDefaultOptions().queries).toStrictEqual({
       staleTime: 5000,
       gcTime: 300000,
@@ -117,9 +154,13 @@ describe('query cache', () => {
       refetchOnWindowFocus: true,
       refetchOnReconnect: true
     })
+
     expect(queryClient.getDefaultOptions().mutations).toStrictEqual({
-      gcTime: 300000, retry: false, networkMode: 'always'
+      gcTime: 300000,
+      retry: false,
+      networkMode: 'always'
     })
+
     expect(serverClient.getDefaultOptions().queries?.gcTime).toBe(Infinity)
     expect(serverClient.getDefaultOptions().mutations?.gcTime).toBe(Infinity)
 
@@ -139,7 +180,10 @@ describe('query cache', () => {
 
       fetchMock.mockRejectedValueOnce(failure)
 
-      const retry = queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+      const retry = queryClient.query({
+        ...getNotificationByType('stream.online'),
+        staleTime: 0
+      })
 
       await expect(retry).rejects.toBe(failure)
       expect(queryClient.getQueryData(notificationKeys.byEventType('stream.online'))).toBeNull()
@@ -150,7 +194,10 @@ describe('query cache', () => {
       Object.assign(unrelatedError, { statusCode: 404 })
       fetchMock.mockRejectedValueOnce(unrelatedError)
 
-      const unrelatedRead = queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+      const unrelatedRead = queryClient.query({
+        ...getNotificationByType('stream.online'),
+        staleTime: 0
+      })
 
       await expect(unrelatedRead).rejects.toBe(unrelatedError)
     })
@@ -159,8 +206,12 @@ describe('query cache', () => {
       fetchMock.mockResolvedValueOnce([firstDestination]).mockResolvedValueOnce([secondDestination])
 
       const notificationId = ref(10)
+
       const { value: query } = setup(() => {
-        const options = computed(() => ({ ...getByNotificationId(notificationId.value), enabled: true }))
+        const options = computed(() => ({
+          ...getByNotificationId(notificationId.value),
+          enabled: true
+        }))
 
         return useQuery(options)
       })
@@ -206,11 +257,17 @@ describe('query cache', () => {
 
       fetchMock.mockReturnValueOnce(read.promise).mockResolvedValueOnce(null)
       queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
-      const oldRead = queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+
+      const oldRead = queryClient.query({
+        ...getNotificationByType('stream.online'),
+        staleTime: 0
+      })
+
       const { value: remove } = setup(useDeleteNotification)
 
       await remove.mutateAsync('stream.online')
       read.resolve(notification)
+
       await oldRead
 
       const [, options] = fetchMock.mock.calls[0] ?? []
@@ -226,11 +283,17 @@ describe('query cache', () => {
 
       queryClient.setQueryData(queryKey, null)
       fetchMock.mockReturnValueOnce(read.promise).mockResolvedValueOnce(notification)
-      const oldRead = queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+
+      const oldRead = queryClient.query({
+        ...getNotificationByType('stream.online'),
+        staleTime: 0
+      })
+
       const { value: create } = setup(useInitNotifications)
 
       await create.mutateAsync('stream.online')
       read.reject(httpError(404))
+
       await oldRead
 
       const [, readOptions] = fetchMock.mock.calls[0] ?? []
@@ -241,30 +304,40 @@ describe('query cache', () => {
 
     it('keeps a recreated notification when the old deletion finishes later', async () => {
       const deletion = Promise.withResolvers<void>()
-      const recreated: NotificationModel = { id: 11, isActive: true }
+
+      const recreated: NotificationModel = {
+        id: 11,
+        isActive: true
+      }
+
       const queryKey = notificationKeys.byEventType('stream.online')
       const oldDestinationsKey = destinationKeys.byNotificationId(10)
       const newDestinationsKey = destinationKeys.byNotificationId(11)
 
       queryClient.setQueryData(queryKey, notification)
       queryClient.setQueryData(oldDestinationsKey, [firstDestination])
+
       fetchMock.mockReturnValueOnce(deletion.promise)
         .mockRejectedValueOnce(httpError(404))
         .mockResolvedValueOnce(recreated)
+
       const { value: remove } = setup(useDeleteNotification)
       const { value: create } = setup(useInitNotifications)
-
       const pendingDeletion = remove.mutateAsync('stream.online')
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
 
-      await queryClient.query({ ...getNotificationByType('stream.online'), staleTime: 0 })
+      await queryClient.query({
+        ...getNotificationByType('stream.online'),
+        staleTime: 0
+      })
 
       expect(queryClient.getQueryData(queryKey)).toBeNull()
 
       await create.mutateAsync('stream.online')
       queryClient.setQueryData(newDestinationsKey, [secondDestination])
       deletion.resolve()
+
       await pendingDeletion
 
       expect(queryClient.getQueryData(queryKey)).toStrictEqual(recreated)
@@ -276,18 +349,29 @@ describe('query cache', () => {
       const queryKey = destinationKeys.byNotificationId(10)
 
       queryClient.setQueryData(queryKey, [firstDestination, secondDestination])
-      const { value: query } = setup(() => useQuery({ ...getByNotificationId(10), enabled: true }))
+
+      const { value: query } = setup(() => useQuery({
+        ...getByNotificationId(10),
+        enabled: true
+      }))
+
       const refresh = Promise.withResolvers<NotificationDestinationModel[]>()
 
       fetchMock.mockResolvedValueOnce(secondDestination).mockReturnValueOnce(refresh.promise)
+
       const { value: create } = setup(useCreateTelegramNotification)
 
-      const pending = create.mutateAsync({ notificationId: 10, telegramChannelId: 1, message: 'Hello' })
+      const pending = create.mutateAsync({
+        notificationId: 10,
+        telegramChannelId: 1,
+        message: 'Hello'
+      })
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(2)
       expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
 
       refresh.resolve([firstDestination, secondDestination])
+
       await pending
 
       expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
@@ -300,10 +384,19 @@ describe('query cache', () => {
         .mockResolvedValueOnce(secondDestination)
         .mockResolvedValueOnce([firstDestination, secondDestination])
 
-      const { value: query } = setup(() => useQuery({ ...getByNotificationId(10), enabled: true }))
+      const { value: query } = setup(() => useQuery({
+        ...getByNotificationId(10),
+        enabled: true
+      }))
+
       const { value: create } = setup(useCreateTelegramNotification)
 
-      await create.mutateAsync({ notificationId: 10, telegramChannelId: 1, message: 'Hello' })
+      await create.mutateAsync({
+        notificationId: 10,
+        telegramChannelId: 1,
+        message: 'Hello'
+      })
+
       read.resolve([firstDestination])
       await nextTick()
 
@@ -315,8 +408,14 @@ describe('query cache', () => {
   describe('telegram channel mutations', () => {
     it('refreshes the shared channel list after adding a channel', async () => {
       queryClient.setQueryData(telegramQueryKeys.channels(), [firstChannel])
-      const { value: query } = setup(() => useQuery({ ...getTelegramChannels(), enabled: true }))
+
+      const { value: query } = setup(() => useQuery({
+        ...getTelegramChannels(),
+        enabled: true
+      }))
+
       fetchMock.mockResolvedValueOnce(secondChannel).mockResolvedValueOnce(channels)
+
       const { value: add } = setup(useAddTelegramChannel)
 
       await add.mutateAsync('second_channel')
@@ -331,15 +430,21 @@ describe('query cache', () => {
       fetchMock.mockReturnValueOnce(read.promise)
         .mockResolvedValueOnce(secondChannel)
         .mockResolvedValueOnce([secondChannel])
-      const { value: query } = setup(() => useQuery({ ...getTelegramChannels(), enabled: true }))
-      const { value: add } = setup(useAddTelegramChannel)
 
+      const { value: query } = setup(() => useQuery({
+        ...getTelegramChannels(),
+        enabled: true
+      }))
+
+      const { value: add } = setup(useAddTelegramChannel)
       const pending = add.mutateAsync('second_channel')
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(3)
 
       read.resolve([])
+
       await pending
+
       await nextTick()
 
       const [, readOptions] = fetchMock.mock.calls[0] ?? []
@@ -356,7 +461,12 @@ describe('query cache', () => {
 
       queryClient.setQueryData(telegramQueryKeys.channels(), channels)
       fetchMock.mockReturnValueOnce(read.promise).mockReturnValueOnce(deletion.promise).mockReturnValueOnce(refresh.promise)
-      const { value: query } = setup(() => useQuery({ ...getTelegramChannels(), enabled: true }))
+
+      const { value: query } = setup(() => useQuery({
+        ...getTelegramChannels(),
+        enabled: true
+      }))
+
       const oldRead = query.refetch()
       const { value: first, scope } = setup(useDeleteTelegramChannel)
       const { value: second } = setup(useDeleteTelegramChannel)
@@ -394,6 +504,7 @@ describe('query cache', () => {
 
       queryClient.setQueryData(telegramQueryKeys.channels(), channels)
       fetchMock.mockReturnValueOnce(deletion.promise)
+
       const { value: remove, scope } = setup(useDeleteTelegramChannel)
 
       remove.mutate(1)
@@ -431,6 +542,7 @@ describe('query cache', () => {
       const response = Promise.withResolvers<NotificationModel>()
 
       fetchMock.mockReturnValueOnce(response.promise)
+
       const { value: create } = setup(useInitNotifications)
       const pending = create.mutateAsync('stream.online')
 
@@ -438,7 +550,9 @@ describe('query cache', () => {
 
       state.user.userId = null
       state.user.userId = 'alice'
+
       response.resolve(notification)
+
       await pending
 
       const cache = queryClient.getQueryCache()
@@ -450,6 +564,7 @@ describe('query cache', () => {
     it.each([
       {
         name: 'channel addition',
+
         launch: () => {
           const { value: add } = setup(useAddTelegramChannel)
 
@@ -458,6 +573,7 @@ describe('query cache', () => {
       },
       {
         name: 'notification deletion',
+
         launch: () => {
           const { value: remove } = setup(useDeleteNotification)
 
@@ -466,10 +582,15 @@ describe('query cache', () => {
       },
       {
         name: 'destination creation',
+
         launch: () => {
           const { value: create } = setup(useCreateTelegramNotification)
 
-          return create.mutateAsync({ notificationId: 10, telegramChannelId: 1, message: 'Hello' })
+          return create.mutateAsync({
+            notificationId: 10,
+            telegramChannelId: 1,
+            message: 'Hello'
+          })
         }
       }
     ])('ignores late cache changes after $name in another session', async ({ launch }) => {
@@ -479,16 +600,20 @@ describe('query cache', () => {
       queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
       queryClient.setQueryData(destinationKeys.byNotificationId(10), [firstDestination])
       fetchMock.mockReturnValueOnce(response.promise)
+
       const pending = launch()
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
 
       state.user.userId = 'bob'
+
       queryClient.setQueryData(telegramQueryKeys.channels(), [secondChannel])
       queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
       queryClient.setQueryData(destinationKeys.byNotificationId(10), [firstDestination])
+
       // A successful response is enough to run the callback; its model must be ignored.
       response.resolve(secondDestination)
+
       await pending
 
       expect(queryClient.getQueryData(notificationKeys.byEventType('stream.online'))).toStrictEqual(notification)
@@ -502,6 +627,7 @@ describe('query cache', () => {
 
       queryClient.setQueryData(telegramQueryKeys.channels(), channels)
       fetchMock.mockReturnValueOnce(response.promise)
+
       const { value: remove } = setup(useDeleteTelegramChannel)
 
       remove.mutate(1)
@@ -509,6 +635,7 @@ describe('query cache', () => {
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
 
       state.user.userId = null
+
       response.reject(httpError(500))
 
       await expect.poll(() => remove.error.value).toBeInstanceOf(FetchError)
@@ -525,20 +652,28 @@ describe('query cache', () => {
       const error = ref<Error | null>(new Error('Load failed'))
       const isFetching = ref(false)
       const queryKey = ref(['first'])
-      const { value: feedback } = setup(() => useQueryFeedback({ error, isFetching, queryKey }))
+
+      const { value: feedback } = setup(() => useQueryFeedback({
+        error,
+        isFetching,
+        queryKey
+      }))
 
       error.value = null
       isFetching.value = true
+
       await nextTick()
 
       expect(feedback.hasError.value).toBe(true)
 
       isFetching.value = false
+
       await nextTick()
 
       expect(feedback.hasError.value).toBe(false)
 
       error.value = new Error('Background refresh failed')
+
       await nextTick()
 
       expect(feedback.hasError.value).toBe(true)
@@ -546,6 +681,7 @@ describe('query cache', () => {
       error.value = null
       isFetching.value = true
       queryKey.value = ['second']
+
       await nextTick()
 
       expect(feedback.hasError.value).toBe(false)
@@ -588,9 +724,17 @@ describe('query cache', () => {
     ])('offers safe recovery for verification $status: $message', ({ status, message, expected, needsNewCode, isInvalidCode }) => {
       const error = httpError(status, message)
       const feedback = getTelegramVerificationFeedback(error, 'verify')
+
       const expectedFeedback = isInvalidCode
-        ? { message: expected, needsNewCode, isInvalidCode: true }
-        : { message: expected, needsNewCode }
+        ? {
+          message: expected,
+          needsNewCode,
+          isInvalidCode: true
+        }
+        : {
+          message: expected,
+          needsNewCode
+        }
 
       expect(feedback).toStrictEqual(expectedFeedback)
     })
@@ -610,7 +754,10 @@ describe('query cache', () => {
       const error = new Error('Private connection details')
       const feedback = getTelegramVerificationFeedback(error, 'verify')
 
-      expect(feedback).toStrictEqual({ message: 'Could not verify the channel. Please try again.', needsNewCode: false })
+      expect(feedback).toStrictEqual({
+        message: 'Could not verify the channel. Please try again.',
+        needsNewCode: false
+      })
     })
   })
 })

@@ -19,7 +19,12 @@ export function useCreateTelegramNotification() {
     mutationFn({ telegramChannelId, message, notificationId }: CreateTelegramNotificationParams) {
       return $fetch<NotificationDestinationModel>('/api/notifications/destinations', {
         method: 'POST',
-        body: { notificationId, message, telegramChannelId }
+
+        body: {
+          notificationId,
+          message,
+          telegramChannelId
+        }
       })
     },
 
@@ -34,7 +39,10 @@ export function useCreateTelegramNotification() {
 
       const queryKey = destinationKeys.byNotificationId(notificationId)
 
-      await queryClient.cancelQueries({ queryKey, exact: true })
+      await queryClient.cancelQueries({
+        queryKey,
+        exact: true
+      })
 
       if (!isCurrentQueryUser(queryClient, context, userStore.userId)) {
         return
@@ -54,9 +62,15 @@ export function useCreateTelegramNotification() {
         return [...existingDestinations, data]
       })
 
-      return queryClient.invalidateQueries({ queryKey, exact: true })
+      return queryClient.invalidateQueries({
+        queryKey,
+        exact: true
+      })
     }
   })
 
-  return { createNotification, ...mutation }
+  return {
+    createNotification,
+    ...mutation
+  }
 }

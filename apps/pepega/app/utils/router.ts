@@ -78,6 +78,7 @@ export function resolveAuthRedirect(to: AuthRoute, isAuthenticated: boolean) : R
   if (entryPath !== '/') {
     return {
       path: '/',
+
       query: {
         redirectTo: to.fullPath
       }

@@ -1,20 +1,18 @@
-import {
-  defineHandler,
-  EventHandlerRequest,
-  H3Event,
-  assertMethod,
-  HTTPError,
-  noContent,
-  readBody
-} from 'h3'
-
+import { defineHandler, EventHandlerRequest, H3Event, assertMethod, HTTPError, noContent, readBody } from 'h3'
 import * as v from 'valibot'
 import { and, eq, isNotNull, or } from 'drizzle-orm'
 import { destr, safeDestr } from 'destr'
 import { verifyEventMessage } from '@pepega/twitch/auth'
 import { createDrizzle, tables } from '@pepega/database/connection'
 import { decrypt } from '@pepega/utils/crypto'
-import { getValidatedDebug, getValidatedRequiredEnv, validateEventMessageType, validateEventVerificationHeaders } from './utils/validation'
+
+import {
+  getValidatedDebug,
+  getValidatedRequiredEnv,
+  validateEventMessageType,
+  validateEventVerificationHeaders
+} from './utils/validation'
+
 import { WebhookStatus } from './models/database'
 import logger from './logger'
 import { streamOnlineNotificationSchema } from './utils/validation/event-sub/notification'
@@ -22,7 +20,10 @@ import { EventSubscriptionType, StreamOnlineNotification } from '@pepega/twitch/
 import { sendTelegramNotification } from './utils/telegram'
 
 // Preserve a leading BOM in signed bodies, matching H3 1's UTF-8 decoding.
-const bodyDecoder = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true })
+const bodyDecoder = new TextDecoder('utf-8', {
+  fatal: false,
+  ignoreBOM: true
+})
 
 interface ProcessNotificationParams {
   event: H3Event<EventHandlerRequest>;
@@ -66,7 +67,9 @@ async function handleChallengeRequest(event: H3Event<EventHandlerRequest>) {
   const { databaseUrl, localDatabase, encryptionKey } = getValidatedRequiredEnv(event)
   const rawHeaders = Object.fromEntries(event.req.headers)
   const { messageId, messageSignature, messageTimestamp } = validateEventVerificationHeaders(rawHeaders)
+
   assertMethod(event, ['PATCH', 'POST', 'PUT', 'DELETE'])
+
   const debugMode = getValidatedDebug(event)
 
   if (event.req.body === null) {
@@ -175,7 +178,7 @@ async function processNotification({
   if (webhook === undefined || webhook.secretHash === null) {
     logger.error('Webhook not found or secret is null', {
       subscriptionId: notification.subscription.id,
-      broadcasterId: notification.subscription.condition.broadcaster_user_id,
+      broadcasterId: notification.subscription.condition.broadcaster_user_id
     })
 
     throw new HTTPError({

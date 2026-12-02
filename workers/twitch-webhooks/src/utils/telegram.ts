@@ -13,7 +13,7 @@ export async function sendTelegramNotification({ chatId, message, botToken, debu
     chatId,
     debug,
     botToken,
-    text: message,
+    text: message
   })
 
   if (result.ok) {

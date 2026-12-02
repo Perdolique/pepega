@@ -8,12 +8,16 @@ import { EventHandlerRequest, H3Event } from 'h3'
 const envSchema = v.object({
   // TWITCH_APP_SECRET
   twitchAppSecret: v.string(),
+
   // TWITCH_CLIENT_ID
   twitchClientId: v.string(),
+
   // DATABASE_URL
   databaseUrl: v.string(),
+
   // ENCRYPTION_KEY
   encryptionKey: v.string(),
+
   // LOCAL_DATABASE
   localDatabase: v.pipe(
     v.optional(

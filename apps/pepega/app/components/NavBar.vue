@@ -19,7 +19,7 @@
 </template>
 
 <script lang="ts" setup>
-  import AppMenu from './AppMenu.vue';
+  import AppMenu from './AppMenu.vue'
 </script>
 
 <style module>

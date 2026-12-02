@@ -5,26 +5,23 @@ import { validateBotToken } from './utils/validation'
 // TODO: Improve types
 interface SuccessResult {
   ok: true;
-
   result: {
     message_id: number;
     date: number;
     text: string;
-
     sender_chat: {
       id: number;
       title: string;
       username: string;
       type: 'channel';
-    }
-
+    };
     chat: {
       id: number;
       title: string;
       username: string;
       type: 'channel';
-    }
-  }
+    };
+  };
 }
 
 interface ErrorResult {

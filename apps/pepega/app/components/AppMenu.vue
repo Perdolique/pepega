@@ -79,22 +79,22 @@
 </template>
 
 <script lang="ts" setup>
-  import { useClickOutside } from '~/composables/use-click-outside';
-  import { useUserStore } from '~/stores/user';
-  import AppMenuItem from './AppMenuItem.vue';
-  import { ref, useTemplateRef } from 'vue';
-  import { navigateTo } from '#imports';
+  import { useClickOutside } from '~/composables/use-click-outside'
+  import { useUserStore } from '~/stores/user'
+  import AppMenuItem from './AppMenuItem.vue'
+  import { ref, useTemplateRef } from 'vue'
+  import { navigateTo } from '#imports'
 
-  const userStore = useUserStore();
-  const isMenuVisible = ref(false);
-  const buttonRef = useTemplateRef('buttonRef');
+  const userStore = useUserStore()
+  const isMenuVisible = ref(false)
+  const buttonRef = useTemplateRef('buttonRef')
 
   function toggleMenu() {
-    isMenuVisible.value = !isMenuVisible.value;
+    isMenuVisible.value = !isMenuVisible.value
   }
 
   function hideMenu() {
-    isMenuVisible.value = false;
+    isMenuVisible.value = false
   }
 
   async function logout() {

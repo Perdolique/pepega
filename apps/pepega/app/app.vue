@@ -7,9 +7,9 @@
 </template>
 
 <script setup lang="ts">
-  import CustomToaster from '@/components/toaster/CustomToaster.vue';
-  import { useThemePreference } from '~/composables/use-theme-preference';
-  import { useHead } from '#imports';
+  import CustomToaster from '@/components/toaster/CustomToaster.vue'
+  import { useThemePreference } from '~/composables/use-theme-preference'
+  import { useHead } from '#imports'
 
   const { preference } = useThemePreference()
 

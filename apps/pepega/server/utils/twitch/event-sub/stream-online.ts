@@ -12,11 +12,9 @@ interface SubscribeWebhookParams {
 interface SubscribeWebhookRequestBody {
   type: 'stream.online';
   version: '1';
-
   condition: {
     broadcaster_user_id: string;
   };
-
   transport: {
     method: 'webhook';
     callback: string;
@@ -24,7 +22,7 @@ interface SubscribeWebhookRequestBody {
   };
 }
 
-type RegistrationStatus = 'webhook_callback_verification_pending';
+type RegistrationStatus = 'webhook_callback_verification_pending'
 
 interface SubscribeWebhookResponseData {
   cost: number;
@@ -33,11 +31,9 @@ interface SubscribeWebhookResponseData {
   status: RegistrationStatus;
   type: 'stream.online';
   version: '1';
-
   condition: {
     broadcaster_user_id: string;
   };
-
   transport: {
     callback: string;
     method: 'webhook';

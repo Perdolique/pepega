@@ -19,11 +19,13 @@ export function createAppQueryClient(isServer: boolean) {
         logger.error('Failed to load query data', error)
       }
     }),
+
     mutationCache: new MutationCache({
       onError(error) {
         logger.error('Failed to update query data', error)
       }
     }),
+
     defaultOptions: {
       queries: {
         staleTime: 5000,
@@ -34,6 +36,7 @@ export function createAppQueryClient(isServer: boolean) {
         refetchOnWindowFocus: true,
         refetchOnReconnect: true
       },
+
       mutations: {
         gcTime,
         retry: false,
@@ -56,10 +59,14 @@ export function captureQueryUser(queryClient: QueryClient, userId: string | null
 
   if (session === undefined) {
     session = Symbol('query-session')
+
     querySessions.set(queryClient, session)
   }
 
-  return { userId, session }
+  return {
+    userId,
+    session
+  }
 }
 
 export function isCurrentQueryUser(
