@@ -9,3 +9,18 @@ export interface TelegramDestinationConfig {
 }
 
 export type NotificationDestinationConfig = TelegramDestinationConfig
+
+export type TelegramAttemptStatus =
+  | 'waiting'
+  | 'choosing'
+  | 'awaiting_confirmation'
+  | 'confirmed'
+  | 'cancelled'
+  | 'expired'
+  | 'failed'
+
+export interface TelegramDraftCandidate {
+  id: string;
+  title: string;
+  username: string | null;
+}

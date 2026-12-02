@@ -27,6 +27,7 @@
     "lint:oxlint": "oxlint",
     "lint:oxlint:agent": "oxlint --format agent",
     "prepare": "husky",
+    "test:integration:telegram": "vitest run --config vitest.integration.config.ts",
     "test:typecheck": "tsc --noEmit && pnpm --filter @pepega/pepega run test:typecheck && pnpm --filter @pepega/twitch-webhooks run typecheck",
     "test:unit": "vitest",
     "test:unit:agent": "vitest run --reporter agent",
