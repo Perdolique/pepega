@@ -39,7 +39,10 @@ export async function obtainTwitchAppToken(encryptionKey: string) {
   }
 
   // Get new app access token
-  const tokenResponse = await getAppAccessToken({ clientId, clientSecret })
+  const tokenResponse = await getAppAccessToken({
+    clientId,
+    clientSecret
+  })
 
   if (tokenResponse === null) {
     throw new Error('Failed to obtain app access token')

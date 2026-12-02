@@ -6,7 +6,7 @@ export type UnionToIntersect<U> =
     arg: infer Intersect
   ) => void
     ? Intersect
-    : never;
+    : never
 
 /**
  * Converts union to tuple type using an accumulator.
@@ -19,4 +19,4 @@ export type UnionToTuple<U, Result extends unknown[] = []> =
     U extends never ? never : () => U
   > extends () => infer Last
     ? UnionToTuple<Exclude<U, Last>, [Last, ...Result]>
-    : Result;
+    : Result

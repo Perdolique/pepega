@@ -33,7 +33,7 @@ export default defineEventHandler(async (
     .insert(tables.notifications)
     .values({
       eventType,
-      streamerId: sql`(SELECT id FROM ${streamer})`,
+      streamerId: sql`(SELECT id FROM ${streamer})`
     })
     .returning({
       id: tables.notifications.id,
@@ -47,5 +47,5 @@ export default defineEventHandler(async (
     })
   }
 
-  return notification;
+  return notification
 })

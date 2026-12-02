@@ -4,7 +4,8 @@
 
 - Use `vp` for package manager commands.
 - This is a monorepo managed with pnpm workspaces.
-- Run `vp run lint:markdown`, `vp run lint:oxlint`, `vp run test:typecheck`, `vp run test:unit:ci`, and `vp run build` before publishing changes.
+- At the end of code changes, run `vp run format` and wait for it to finish before running other code checks.
+- Before publishing changes, run `vp run format:check`, `vp run lint:markdown`, `vp run lint:oxlint`, `vp run test:typecheck`, `vp run test:unit:ci`, and `vp run build`.
 
 ## Commit message instructions
 

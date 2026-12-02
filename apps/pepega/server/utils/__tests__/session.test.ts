@@ -18,6 +18,7 @@ describe(clearAppSession, () => {
     }))
 
     server = createServer(toNodeListener(app))
+
     server.listen(0, '127.0.0.1')
 
     await once(server, 'listening')

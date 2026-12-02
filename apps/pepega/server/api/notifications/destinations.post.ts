@@ -24,7 +24,7 @@ export default defineEventHandler(async (
     .$with('streamerNotification')
     .as(
       db.select({
-        id: tables.notifications.id,
+        id: tables.notifications.id
       })
       .from(tables.notifications)
       .innerJoin(
@@ -44,7 +44,7 @@ export default defineEventHandler(async (
     .$with('telegramChannel')
     .as(
       db.select({
-        id: tables.telegramChannels.id,
+        id: tables.telegramChannels.id
       })
       .from(tables.telegramChannels)
       .where(
@@ -92,5 +92,5 @@ export default defineEventHandler(async (
     })
   }
 
-  return destination;
+  return destination
 })

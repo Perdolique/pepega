@@ -11,7 +11,12 @@ const mutationKey = ['telegram', 'delete-channel'] as const
 export function useDeleteTelegramChannel() {
   const queryClient = useQueryClient()
   const userStore = useUserStore()
-  const pendingCount = useIsMutating({ mutationKey, exact: true })
+
+  const pendingCount = useIsMutating({
+    mutationKey,
+    exact: true
+  })
+
   const isPending = computed(() => pendingCount.value > 0)
 
   const mutation = useMutation({
@@ -27,7 +32,10 @@ export function useDeleteTelegramChannel() {
       const userContext = captureQueryUser(queryClient, userStore.userId)
       const queryKey = telegramQueryKeys.channels()
 
-      await queryClient.cancelQueries({ queryKey, exact: true })
+      await queryClient.cancelQueries({
+        queryKey,
+        exact: true
+      })
 
       const previousChannels = queryClient.getQueryData<TelegramChannelModel[]>(queryKey)
       const isCurrentSession = isCurrentQueryUser(queryClient, userContext, userStore.userId)
@@ -73,7 +81,10 @@ export function useDeleteTelegramChannel() {
   })
 
   function deleteChannel(channelId: number) {
-    const pendingDeletions = queryClient.isMutating({ mutationKey, exact: true })
+    const pendingDeletions = queryClient.isMutating({
+      mutationKey,
+      exact: true
+    })
 
     if (pendingDeletions > 0) {
       return

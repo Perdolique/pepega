@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/worsier/configuration_schema.json",
+  "rules": {
+    "statementSpacing": {
+      "singleLineCallStatements": {
+        // Oxlint checks the blank lines between Vitest assertion groups.
+        "betweenCalls": "off"
+      }
+    }
+  },
+  "ignorePatterns": [
+    "**/.nuxt/**",
+    "**/.output/**",
+    "**/.wrangler/**"
+  ]
+}

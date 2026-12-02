@@ -646,7 +646,7 @@ Useful starting points are [the shared layout](apps/pepega/app/layouts/default.v
 - [ ] Destructive actions name the object and consequence. If confirmation is open, the least destructive action receives safe initial focus.
 - [ ] Use browser checks for changed flows and meaningful regression tests for logic. A replacement test must fail when its protected behavior is removed.
 
-For changes to this document, run `vp run lint:markdown` and check tokens, links, and internal consistency. For UI implementation, use the repository's relevant lint, type, unit, and browser checks. Before publishing changes, run all commands required by `AGENTS.md`: `vp run lint:markdown`, `vp run lint:oxlint`, `vp run test:typecheck`, `vp run test:unit:ci`, and `vp run build`.
+For edits to this document, run `vp run lint:markdown` and check tokens, links, and internal consistency. For UI code changes, run `vp run format` first, then run the checks relevant to the change, including browser checks. Run all [development checks](AGENTS.md#development) before publishing.
 
 An optional DESIGN.md format linter can check front-matter syntax and references. Its alpha tooling may report colors as unreferenced when their use is defined in the prose or theme table. Check those roles before removing a token; do not add fake components just to suppress a warning. A format check cannot prove rendered accessibility.
 

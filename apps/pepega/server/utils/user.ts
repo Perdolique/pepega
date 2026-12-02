@@ -2,8 +2,8 @@ import { createError, type RequestEvent } from 'nuxt/server'
 import { and, eq } from 'drizzle-orm'
 import type { OAuthProvider, OAuthUser } from '~~/shared/models/oauth'
 import { useAppSession } from '~~/server/utils/session'
-import type { UserModel } from '~~/shared/models/user';
-import { createDatabaseWebsocket, tables } from '~~/server/utils/database';
+import type { UserModel } from '~~/shared/models/user'
+import { createDatabaseWebsocket, tables } from '~~/server/utils/database'
 
 const defaultUser : UserModel = {
   id: null,

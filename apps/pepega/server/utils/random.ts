@@ -16,7 +16,7 @@ export function getRandomCode(codeLength: number = 6): string {
   const min = 10 ** (codeLength - 1)
   const max = 10 ** codeLength
   const range = max - min
-  const codeValue = Math.floor(randomNumber * range) + min;
+  const codeValue = Math.floor(randomNumber * range) + min
   const code = codeValue.toString().padStart(codeLength, '0')
 
   return code

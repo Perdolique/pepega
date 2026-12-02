@@ -22,7 +22,12 @@ describe(resolveAuthRedirect, () => {
     const route = {
       path: '/account',
       fullPath: '/account?tab=telegram&from=setup#channels',
-      query: { tab: 'telegram', from: 'setup' },
+
+      query: {
+        tab: 'telegram',
+        from: 'setup'
+      },
+
       hash: '#channels',
       meta: {}
     }
@@ -39,7 +44,12 @@ describe(resolveAuthRedirect, () => {
     const route = {
       path: '/login',
       fullPath: '/login?redirectTo=%2Faccount&from=menu#sign-in',
-      query: { redirectTo: '/account', from: 'menu' },
+
+      query: {
+        redirectTo: '/account',
+        from: 'menu'
+      },
+
       hash: '#sign-in',
       meta: {}
     }
@@ -48,7 +58,12 @@ describe(resolveAuthRedirect, () => {
 
     expect(redirect).toStrictEqual({
       path: '/',
-      query: { redirectTo: '/account', from: 'menu' },
+
+      query: {
+        redirectTo: '/account',
+        from: 'menu'
+      },
+
       hash: '#sign-in'
     })
   })
@@ -84,6 +99,7 @@ describe(resolveAuthRedirect, () => {
     ['/account', '/notifications']
   ])('uses the dashboard for an invalid or looping destination %s', (redirectTo) => {
     const query: LocationQuery = redirectTo === undefined ? {} : { redirectTo }
+
     const route = {
       path: '/',
       fullPath: '/',
@@ -164,13 +180,18 @@ describe(getTwitchLoginUrl, () => {
 
   it('keeps a decoded Unicode route fragment compatible with OAuth state', () => {
     const history = createMemoryHistory()
+
     const router = createRouter({
       history,
-      routes: [{ path: '/', component: {} }]
+
+      routes: [{
+        path: '/',
+        component: {}
+      }]
     })
+
     const route = router.resolve('/?redirectTo=/account#%F0%9F%8D%8E-%D0%BA%D0%B0%D0%BD%D0%B0%D0%BB%D1%8B')
     const expectedDestination = '/account#%F0%9F%8D%8E-%D0%BA%D0%B0%D0%BD%D0%B0%D0%BB%D1%8B'
-
     const loginUrl = getTwitchLoginUrl(route.query.redirectTo, route.hash)
     const url = new URL(loginUrl, 'https://pepega.app')
     const redirectTo = url.searchParams.get('redirectTo')

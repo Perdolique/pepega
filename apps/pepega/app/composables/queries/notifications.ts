@@ -13,6 +13,7 @@ export function getNotificationByType(eventType: NotificationEventType) {
         return await $fetch<NotificationModel>('/api/notifications', {
           method: 'GET',
           signal,
+
           query: {
             type: eventType
           }

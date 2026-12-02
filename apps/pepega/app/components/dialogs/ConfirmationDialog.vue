@@ -45,6 +45,7 @@
   } = defineProps<Props>()
 
   const emit = defineEmits<Emits>()
+
   const isOpened = defineModel<boolean>({
     required: true
   })

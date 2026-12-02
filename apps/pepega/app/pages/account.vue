@@ -8,7 +8,7 @@
 </template>
 
 <script setup lang="ts">
-  import PageBase from '~/components/PageBase.vue';
+  import PageBase from '~/components/PageBase.vue'
   import AccountTypeCard from '~/components/pages/account/AccountTypeCard.vue'
   import TelegramChannelsCard from '~/components/pages/account/TelegramChannelsCard.vue'
 </script>

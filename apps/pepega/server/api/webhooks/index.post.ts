@@ -16,7 +16,6 @@ export default defineEventHandler(async (
 ) => {
   const { type } = await readValidatedBody(event, bodySchema)
   const { userId } = event.context
-
   const db = createDatabaseWebsocket()
 
   const transaction = db.transaction(async (transaction) => {
@@ -52,7 +51,10 @@ export default defineEventHandler(async (
     const insertedWebhook = await transaction
 
     if (insertedWebhook === undefined) {
-      logger.error('Failed to insert webhook', { type, userId })
+      logger.error('Failed to insert webhook', {
+        type,
+        userId
+      })
 
       throw createError({
         status: 500

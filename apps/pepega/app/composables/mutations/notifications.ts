@@ -31,7 +31,10 @@ export function useInitNotifications() {
 
       const queryKey = notificationKeys.byEventType(eventType)
 
-      await queryClient.cancelQueries({ queryKey, exact: true })
+      await queryClient.cancelQueries({
+        queryKey,
+        exact: true
+      })
 
       const isSessionStillCurrent = isCurrentQueryUser(queryClient, context, userStore.userId)
 
@@ -41,7 +44,10 @@ export function useInitNotifications() {
     }
   })
 
-  return { initNotifications, ...mutation }
+  return {
+    initNotifications,
+    ...mutation
+  }
 }
 
 export function useDeleteNotification() {
@@ -80,7 +86,10 @@ export function useDeleteNotification() {
       const canClearNotification = currentNotificationId === undefined || currentNotificationId === context?.notificationId
 
       if (canClearNotification) {
-        await queryClient.cancelQueries({ queryKey, exact: true })
+        await queryClient.cancelQueries({
+          queryKey,
+          exact: true
+        })
 
         const isSessionStillCurrent = isCurrentQueryUser(queryClient, context, userStore.userId)
 
@@ -99,10 +108,16 @@ export function useDeleteNotification() {
       if (context?.notificationId !== undefined) {
         const destinationsQueryKey = destinationKeys.byNotificationId(context.notificationId)
 
-        queryClient.removeQueries({ queryKey: destinationsQueryKey, exact: true })
+        queryClient.removeQueries({
+          queryKey: destinationsQueryKey,
+          exact: true
+        })
       }
     }
   })
 
-  return { deleteNotification, ...mutation }
+  return {
+    deleteNotification,
+    ...mutation
+  }
 }

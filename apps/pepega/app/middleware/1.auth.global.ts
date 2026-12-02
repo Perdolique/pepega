@@ -1,6 +1,6 @@
-import { useUserStore } from '~/stores/user';
-import { resolveAuthRedirect } from '~/utils/router';
-import { defineNuxtRouteMiddleware, navigateTo } from '#imports';
+import { useUserStore } from '~/stores/user'
+import { resolveAuthRedirect } from '~/utils/router'
+import { defineNuxtRouteMiddleware, navigateTo } from '#imports'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const userStore = useUserStore()

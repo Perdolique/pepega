@@ -100,7 +100,13 @@
 
   const queryOptions = getNotificationByType('stream.online')
   const { data: notification, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-  const { hasError } = useQueryFeedback({ error, isFetching, queryKey: queryOptions.queryKey })
+
+  const { hasError } = useQueryFeedback({
+    error,
+    isFetching,
+    queryKey: queryOptions.queryKey
+  })
+
   const isInitialLoading = computed(() => isPending.value && !hasError.value)
   const hasLoadedNotification = computed(() => notification.value !== undefined)
   const hasNoNotification = computed(() => notification.value === null)

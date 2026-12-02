@@ -17,7 +17,7 @@ export const webhooksWorkerBaseUrls = {
 export const kvStorageName = 'kv'
 
 export const kvStorageKeys = {
-  twitchAppAccessToken: 'twitchAppAccessToken',
+  twitchAppAccessToken: 'twitchAppAccessToken'
 }
 
 export const limits = {

@@ -47,5 +47,8 @@ export function getTelegramVerificationFeedback(
     ? 'Could not send the verification code. Please try again.'
     : 'Could not verify the channel. Please try again.'
 
-  return { message, needsNewCode: false }
+  return {
+    message,
+    needsNewCode: false
+  }
 }

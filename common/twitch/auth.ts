@@ -18,6 +18,7 @@ interface AppAccessTokenParams {
 
 interface UserInfoParams {
   clientId: string;
+
   /** App access token or user access token */
   accessToken: string;
 }
@@ -32,6 +33,7 @@ interface OAuthTokenParams {
 interface AuthUrlParams {
   clientId: string;
   redirectUri: string;
+
   /** Optional state data to maintain user state across redirects. It will not be modified. */
   stateData?: Record<string, string>;
 }
@@ -49,7 +51,8 @@ function safeCompare(leftBuffer: Uint8Array, rightBuffer: Uint8Array) : boolean 
     return false
   }
 
-  let differenceAccumulator = 0;
+  let differenceAccumulator = 0
+
   for (let index = 0; index < leftBuffer.length; index++) {
     const leftByte = leftBuffer[index] === undefined ? 0 : leftBuffer[index]
     const rightByte = rightBuffer[index] === undefined ? 0 : rightBuffer[index]
@@ -58,7 +61,7 @@ function safeCompare(leftBuffer: Uint8Array, rightBuffer: Uint8Array) : boolean 
       // XOR operation will result in 0 only if bits are identical
       differenceAccumulator |= leftByte ^ rightByte
     } else {
-      differenceAccumulator++;
+      differenceAccumulator++
     }
   }
 
@@ -93,7 +96,7 @@ export async function verifyEventMessage(params: VerifyEventMessageParams) {
   const calculatedBuffer = encoder.encode(calculatedSignatureHex)
   const signatureBuffer = encoder.encode(params.messageSignature)
 
-  return safeCompare(calculatedBuffer, signatureBuffer);
+  return safeCompare(calculatedBuffer, signatureBuffer)
 }
 
 export async function getAppAccessToken({ clientId, clientSecret }: AppAccessTokenParams) : Promise<AppTokenResponse | null> {

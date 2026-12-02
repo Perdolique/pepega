@@ -17,6 +17,7 @@ export function toTestHandler(handler: EventHandler<unknown>) {
         context,
         res: { headers: new globalThis.Headers() }
       }
+
       portableEvents.set(event, portable)
     }
 

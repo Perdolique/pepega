@@ -7,13 +7,13 @@ export interface Toast {
   readonly duration?: number | null;
 }
 
-type ToastParams = Omit<Toast, 'id'>;
+type ToastParams = Omit<Toast, 'id'>
 
-const defaultDuration = 5000;
+const defaultDuration = 5000
 
 export default function useToaster() {
-  const toasts = useState<Toast[]>('toaster', () => []);
-  const pendingToasts = useState<Toast[]>('pending-toasts', () => []);
+  const toasts = useState<Toast[]>('toaster', () => [])
+  const pendingToasts = useState<Toast[]>('pending-toasts', () => [])
 
   function addToast({
     message,
@@ -22,22 +22,23 @@ export default function useToaster() {
   } : ToastParams) {
     // Skip SSR rendering
     if (import.meta.server) {
-      return;
+      return
     }
 
-    const id = crypto.randomUUID();
+    const id = crypto.randomUUID()
 
     pendingToasts.value.unshift({
       id,
       message,
       title,
       duration
-    });
+    })
   }
 
   function showPendingToasts() {
     if (pendingToasts.value.length > 0) {
       toasts.value.unshift(...pendingToasts.value)
+
       pendingToasts.value = []
     }
   }
@@ -48,10 +49,10 @@ export default function useToaster() {
   }
 
   function removeToast(id: string) {
-    const foundIndex = toasts.value.findIndex(toast => toast.id === id);
+    const foundIndex = toasts.value.findIndex(toast => toast.id === id)
 
     if (foundIndex >= 0) {
-      toasts.value.splice(foundIndex, 1);
+      toasts.value.splice(foundIndex, 1)
     }
   }
 

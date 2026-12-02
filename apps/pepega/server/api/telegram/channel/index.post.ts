@@ -61,9 +61,11 @@ export default defineEventHandler(async (
     // 1. Get confing from the database
     const config = await transaction.query.config.findFirst({
       columns: {},
+
       where: {
         key: configKeys.maxTelegramChannelsPerUser
       },
+
       extras: {
         value: sql<number>`CAST(${tables.config.value} AS INTEGER)`.as('value')
       }

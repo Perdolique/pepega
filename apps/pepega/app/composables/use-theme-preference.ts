@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { useCookie, useState } from '#imports'
 
 const themeSchema = v.picklist(['system', 'light', 'dark'])
+
 type ThemePreference = v.InferOutput<typeof themeSchema>
 
 // Shares the theme choice while a cookie restores it on server render.
@@ -29,5 +30,8 @@ export function useThemePreference() {
     }
   }
 
-  return { preference, setPreference }
+  return {
+    preference,
+    setPreference
+  }
 }

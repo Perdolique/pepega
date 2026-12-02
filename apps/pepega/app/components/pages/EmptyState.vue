@@ -27,11 +27,11 @@
     disabled?: boolean;
   }
 
-  type Emits = (event: 'action') => void;
+  type Emits = (event: 'action') => void
 
-  defineProps<Props>();
+  defineProps<Props>()
 
-  const emit = defineEmits<Emits>();
+  const emit = defineEmits<Emits>()
 </script>
 
 <style module>

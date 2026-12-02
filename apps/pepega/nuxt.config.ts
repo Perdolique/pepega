@@ -4,6 +4,7 @@ import { kvStorageName } from './constants.ts'
 import type { NuxtOptions } from 'nuxt/schema'
 
 type ComponentType = 'page' | 'layout' | 'component'
+
 type TypeScriptCompilerOptions = NonNullable<
   NuxtOptions['typescript']['tsConfig']['compilerOptions']
 >
@@ -45,6 +46,7 @@ export default defineNuxtConfig({
 
   fonts: {
     processCSSVariables: 'ui',
+
     families: [{
       name: 'Baloo 2',
       global: true,
@@ -57,6 +59,7 @@ export default defineNuxtConfig({
   experimental: {
     viewTransition: true,
     strictRouteTypes: true,
+
     // Nitro 2's Cloudflare dev plugin still imports helpers from #imports.
     nitroAutoImports: true
   },
@@ -145,17 +148,17 @@ export default defineNuxtConfig({
           const hash = createHash('sha256')
             .update(data)
             .digest('hex')
-            .slice(0, 6);
+            .slice(0, 6)
 
           const filePath = filename
             .replace(/\.vue(?:\?.+?)?$/u, '')
-            .replace(/\[|\]/gu, '');
+            .replace(/\[|\]/gu, '')
 
-          const baseName = basename(filePath);
-          const componentType = getComponentType(filePath);
-          const componentName = getComponentName(baseName, componentType);
+          const baseName = basename(filePath)
+          const componentType = getComponentType(filePath)
+          const componentName = getComponentName(baseName, componentType)
 
-          return `${componentName}_${className}_${hash}`;
+          return `${componentName}_${className}_${hash}`
         }
       }
     }

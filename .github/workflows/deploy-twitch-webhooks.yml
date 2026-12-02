@@ -31,6 +31,8 @@ jobs:
       - uses: Perdolique/automations/.github/actions/setup-pnpm@v4
         with:
           install-dependencies: 'true'
+      - name: Check formatting
+        run: pnpm run format:check
       - name: Typecheck monorepo
         run: pnpm run test:typecheck
       - name: Validate Worker bundle

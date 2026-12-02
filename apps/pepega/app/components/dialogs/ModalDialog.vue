@@ -53,16 +53,20 @@
   type Emits = (event: 'closed') => void
 
   defineProps<Props>()
+
   const emit = defineEmits<Emits>()
   const open = defineModel<boolean>({ required: true })
-
   const panel = useTemplateRef('panel')
   const isNativeOpen = shallowRef(false)
 
   // Keep the panel and native modality until the leave animation finishes.
   const hasPanel = computed(() => open.value || isNativeOpen.value)
 
-  useFocusTrap(panel, { active: isNativeOpen, initial: false, restore: false })
+  useFocusTrap(panel, {
+    active: isNativeOpen,
+    initial: false,
+    restore: false
+  })
 
   function requestClose() {
     open.value = false

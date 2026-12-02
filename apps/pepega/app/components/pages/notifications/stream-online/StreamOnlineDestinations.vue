@@ -60,11 +60,16 @@
 
   const { notificationId } = defineProps<Props>()
   const recoveryTarget = useTemplateRef('recoveryTarget')
-
   const queryOptions = computed(() => getByNotificationId(notificationId))
   const queryKey = computed(() => queryOptions.value.queryKey)
   const { data: destinations, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-  const { hasError } = useQueryFeedback({ error, isFetching, queryKey })
+
+  const { hasError } = useQueryFeedback({
+    error,
+    isFetching,
+    queryKey
+  })
+
   const isInitialLoading = computed(() => isPending.value && !hasError.value)
   const hasLoadedDestinations = computed(() => destinations.value !== undefined)
 

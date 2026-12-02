@@ -1,5 +1,5 @@
 import { clearSession, getSession, updateSession, useSession, type RequestEvent, type SessionConfig } from 'nuxt/server'
-import { sessionCookieName } from '~~/constants';
+import { sessionCookieName } from '~~/constants'
 
 type SessionData = {
   userId?: string | null;
