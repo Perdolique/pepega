@@ -1,7 +1,13 @@
 import { limits } from './constants'
 import { sql } from 'drizzle-orm'
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, varchar } from 'drizzle-orm/pg-core'
-import type { NotificationDestinationConfig, NotificationProviderType, TelegramAttemptStatus, TelegramDraftCandidate } from './types'
+
+import type {
+  NotificationDestinationConfig,
+  NotificationProviderType,
+  TelegramAttemptStatus,
+  TelegramDraftCandidate
+} from './types'
 
 /**
  * Users table

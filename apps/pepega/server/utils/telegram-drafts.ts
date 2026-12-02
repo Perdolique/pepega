@@ -14,6 +14,7 @@ const drafts = tables.telegramConnectionDrafts
 const { notifications, streamers } = tables
 const liveStatuses: TelegramAttemptStatus[] = ['waiting', 'choosing', 'awaiting_confirmation']
 const databaseNow = sql`statement_timestamp()`
+
 const twitchChannel = {
   broadcasterId: streamers.broadcasterId,
   login: streamers.login,
@@ -39,6 +40,7 @@ function ownedDraft(db: Database, userId: string, draftId: string) {
 
 async function newAttempt() {
   const { telegramBotName: botName } = useRuntimeConfig().public
+
   if (typeof botName !== 'string' || !/^@[a-z\d_]+$/iu.test(botName)) {
     throw new Error('Invalid Telegram bot name')
   }
@@ -49,7 +51,14 @@ async function newAttempt() {
   const encryptedToken = await encrypt(token, encryptionKey)
   const attemptId = randomUUID()
   const expiresAt = sql`clock_timestamp() + interval '5 minutes'`
-  return { attemptId, botName, tokenHash, encryptedToken, expiresAt }
+
+  return {
+    attemptId,
+    botName,
+    tokenHash,
+    encryptedToken,
+    expiresAt
+  }
 }
 
 export async function readTelegramDraft(db: Database, userId: string, draftId: string) {
@@ -58,6 +67,7 @@ export async function readTelegramDraft(db: Database, userId: string, draftId: s
     when ${inArray(drafts.status, liveStatuses)}
       and ${drafts.expiresAt} <= ${databaseNow} then 'expired'
     else ${drafts.status} end`
+
   const [row] = await db.select({
     draftId: drafts.id,
     notificationId: drafts.notificationId,
@@ -78,20 +88,26 @@ export async function readTelegramDraft(db: Database, userId: string, draftId: s
     )
 
   if (!row) {
-    throw createError({ status: 404, statusText: 'Draft not found' })
+    throw createError({
+      status: 404,
+      statusText: 'Draft not found'
+    })
   }
 
   let status = row.status
   let startUrl: string | null = null
+
   if (status === 'waiting' || status === 'choosing') {
     try {
       const encryptionKey = getValidatedEncryptionKey()
       const token = await decrypt(row.encryptedToken, encryptionKey)
       const botUsername = row.botName.slice(1)
+
       startUrl = `https://t.me/${botUsername}?start=${token}`
     } catch (error) {
       // A key change can invalidate the saved link without affecting the draft.
       logger.error('Failed to restore a Telegram start link', error)
+
       status = 'failed'
     }
   }
@@ -99,6 +115,7 @@ export async function readTelegramDraft(db: Database, userId: string, draftId: s
   const expiresAt = row.expiresAt.toISOString()
   const savedMessage: unknown = JSON.parse(row.message)
   const message = v.parse(v.string(), savedMessage)
+
   return {
     draftId: row.draftId,
     notificationId: row.notificationId,
@@ -124,6 +141,7 @@ export async function startTelegramDraft(db: Database, input: StartDraft) {
   const owned = ownedNotifications(db, userId).as('owned')
   const attempt = await newAttempt()
   const encodedMessage = JSON.stringify(message)
+
   // Check notification ownership in the same statement that creates the draft.
   const source = db.select({
     id: sql`${draftId}::uuid`.as('id'),
@@ -142,10 +160,16 @@ export async function startTelegramDraft(db: Database, input: StartDraft) {
     )
 
   await db.insert(drafts).select(source).onConflictDoNothing({ target: drafts.id })
+
   const result = await readTelegramDraft(db, userId, draftId)
+
   if (result.notificationId !== notificationId || result.message !== message) {
-    throw createError({ status: 409, statusText: 'Draft already started with different input' })
+    throw createError({
+      status: 409,
+      statusText: 'Draft already started with different input'
+    })
   }
+
   return result
 }
 
@@ -161,9 +185,12 @@ export async function changeTelegramAttempt(db: Database, input: ChangeAttempt) 
   const scope = ownedDraft(db, userId, draftId)
   const current = and(scope, eq(drafts.attemptId, attemptId), ne(drafts.status, 'confirmed'))
   let expectedId = attemptId
+
   if (action === 'restart') {
     const attempt = await newAttempt()
+
     expectedId = attempt.attemptId
+
     await db
       .update(drafts)
       .set({
@@ -191,9 +218,14 @@ export async function changeTelegramAttempt(db: Database, input: ChangeAttempt) 
   }
 
   const result = await readTelegramDraft(db, userId, draftId)
+
   if (result.attemptId !== expectedId || result.status === 'confirmed') {
-    throw createError({ status: 409, statusText: 'Attempt is no longer current' })
+    throw createError({
+      status: 409,
+      statusText: 'Attempt is no longer current'
+    })
   }
+
   return result
 }
 
@@ -206,10 +238,13 @@ interface TelegramClaim {
 /** Called only after the bot adapter authenticates a private Telegram update. */
 export async function claimTelegramAttempt(db: Database, input: TelegramClaim) {
   const { token, senderId, botName } = input
+
   if (!/^[\w-]{43}$/u.test(token) || !/^[1-9]\d*$/u.test(senderId)) {
     return null
   }
+
   const tokenHash = createHash('sha256').update(token).digest('hex')
+
   const [claim] = await db
     .update(drafts)
     .set({
@@ -234,7 +269,12 @@ export async function claimTelegramAttempt(db: Database, input: TelegramClaim) {
         )
       )
     )
-    .returning({ draftId: drafts.id, attemptId: drafts.attemptId, twitchChannel })
+    .returning({
+      draftId: drafts.id,
+      attemptId: drafts.attemptId,
+      twitchChannel
+    })
+
   return claim ?? null
 }
 
