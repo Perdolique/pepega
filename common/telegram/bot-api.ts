@@ -23,7 +23,9 @@ export async function callTelegram(botToken: string, method: string, payload: ob
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
-      redirect: 'error',
+
+      // Stop redirects on Workers without requiring the fetch_redirect_error flag.
+      redirect: 'manual',
       signal
     })
 

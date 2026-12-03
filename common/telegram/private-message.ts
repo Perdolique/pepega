@@ -72,7 +72,9 @@ export async function sendPrivateMessage({ botToken, chatId, text, keyboard }: P
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body,
-      redirect: 'error',
+
+      // Stop redirects on Workers without requiring the fetch_redirect_error flag.
+      redirect: 'manual',
       signal
     })
 
