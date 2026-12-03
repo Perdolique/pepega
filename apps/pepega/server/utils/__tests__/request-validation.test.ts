@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import * as v from 'valibot'
 import type { RequestEvent } from 'nuxt/server'
 import { parseRouterParams } from '../request-validation'
-import { idStringAsNumberSchema } from '../validation'
+import { stringToIntegerSchema } from '../validation'
 
-const paramsSchema = v.object({ id: idStringAsNumberSchema })
+const paramsSchema = v.object({ id: stringToIntegerSchema })
 
 function createParamsEvent(id: string) : RequestEvent {
   return {

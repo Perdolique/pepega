@@ -6,12 +6,6 @@ import { EventHandlerRequest, H3Event } from 'h3'
 // TODO: move under validation directory
 
 const envSchema = v.object({
-  // TWITCH_APP_SECRET
-  twitchAppSecret: v.string(),
-
-  // TWITCH_CLIENT_ID
-  twitchClientId: v.string(),
-
   // DATABASE_URL
   databaseUrl: v.string(),
 
@@ -24,13 +18,9 @@ const envSchema = v.object({
       v.string()
     ),
 
-    v.transform((value) => typeof value === 'string')
+    v.transform((value) => value === '1')
   )
 })
-
-// TODO: move to common package
-// PEPEGA_DEBUG="1"
-const envDebugSchema = v.literal('1')
 
 const eventMessageTypeSchema = v.picklist([
   'notification',
@@ -54,8 +44,6 @@ const twitchEventSubVerificationHeadersSchema = v.pipe(
 
 export function getValidatedRequiredEnv(event: H3Event<EventHandlerRequest>) : v.InferOutput<typeof envSchema> {
   const testData = {
-    twitchClientId: event.context.cloudflare.env.TWITCH_CLIENT_ID,
-    twitchAppSecret: event.context.cloudflare.env.TWITCH_APP_SECRET,
     databaseUrl: event.context.cloudflare.env.DATABASE_URL,
     localDatabase: event.context.cloudflare.env.LOCAL_DATABASE,
     encryptionKey: event.context.cloudflare.env.ENCRYPTION_KEY
@@ -94,10 +82,4 @@ export function validateEventMessageType(value: unknown) {
 // TODO: Move to Twitch module
 export function validateEventVerificationHeaders(headers: unknown) {
   return v.parse(twitchEventSubVerificationHeadersSchema, headers)
-}
-
-export function getValidatedDebug(event: H3Event<EventHandlerRequest>) : boolean {
-  const { success } = v.safeParse(envDebugSchema, event.context.cloudflare.env.PEPEGA_DEBUG)
-
-  return success
 }

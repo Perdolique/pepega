@@ -1,0 +1,1 @@
+ALTER TABLE "webhooks" ADD COLUMN "registrationStartedAt" timestamp with time zone;

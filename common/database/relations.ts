@@ -12,11 +12,6 @@ export const relations = defineRelations(schema, (relation) => {
       streamers: relation.many.streamers({
         from: relation.users.id,
         to: relation.streamers.userId
-      }),
-
-      telegramChannels: relation.many.telegramChannels({
-        from: relation.users.id,
-        to: relation.telegramChannels.userId
       })
     },
 
@@ -63,18 +58,6 @@ export const relations = defineRelations(schema, (relation) => {
       })
     },
 
-    telegramChannels: {
-      user: relation.one.users({
-        from: relation.telegramChannels.userId,
-        to: relation.users.id
-      }),
-
-      notificationDestinations: relation.many.notificationDestinations({
-        from: relation.telegramChannels.id,
-        to: relation.notificationDestinations.telegramChannelId
-      })
-    },
-
     notificationProviders: {
       notificationDestinations: relation.many.notificationDestinations({
         from: relation.notificationProviders.id,
@@ -103,11 +86,6 @@ export const relations = defineRelations(schema, (relation) => {
       provider: relation.one.notificationProviders({
         from: relation.notificationDestinations.providerId,
         to: relation.notificationProviders.id
-      }),
-
-      telegramChannel: relation.one.telegramChannels({
-        from: relation.notificationDestinations.telegramChannelId,
-        to: relation.telegramChannels.id
       })
     }
   }

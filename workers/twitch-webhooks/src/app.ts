@@ -32,6 +32,12 @@ export default {
         ctx
       }
     })
+  },
+
+  async scheduled(_controller, env) {
+    const { processAnnouncementDeliveries } = await import('./announcement-delivery')
+
+    await processAnnouncementDeliveries(env)
   }
 } satisfies ExportedHandler<Env>
 

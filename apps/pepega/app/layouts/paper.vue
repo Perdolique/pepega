@@ -8,8 +8,9 @@
       :href="mainAnchor"
     >Skip to content</a>
 
-    <header :class="$style.header">
-      <span :class="$style.brand">Pepega</span>
+    <header :class="$style.header" :data-content="route.meta.paperContent === true">
+      <NuxtLink v-if="route.meta.paperContent" to="/dashboard" :class="$style.brand">Pepega</NuxtLink>
+      <span v-else :class="$style.brand">Pepega</span>
       <ThemeSelect />
     </header>
 
@@ -25,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+  import { NuxtLink } from '#components'
   import ThemeSelect from '~/components/ui/ThemeSelect.vue'
   import { useRoute } from '#imports'
   import { useId } from 'vue'
@@ -75,11 +77,18 @@
   }
 
   .brand {
+    color: inherit;
     font-family: var(--ui-font-display);
     font-size: var(--ui-font-size-title);
     font-weight: 800;
     line-height: 1.15;
     letter-spacing: -0.01em;
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: var(--ui-focus-outline);
+      outline-offset: 3px;
+    }
   }
 
   .main {
@@ -125,6 +134,10 @@
     .header {
       flex-wrap: wrap;
       padding: var(--ui-spacing-xl) var(--ui-spacing-lg);
+
+      &[data-content="true"] {
+        column-gap: var(--ui-spacing-sm);
+      }
     }
 
     .main {

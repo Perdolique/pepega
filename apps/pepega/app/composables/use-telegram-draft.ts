@@ -17,7 +17,8 @@ import { captureQueryUser, isCurrentQueryUser } from '~/utils/query-client'
 
 const savedInput = v.object({
   message: v.pipe(v.string(), v.maxLength(limits.notificationMessageLength)),
-  pendingId: v.nullable(announcementDraftIdSchema)
+  pendingId: v.nullable(announcementDraftIdSchema),
+  saved: v.optional(v.boolean())
 })
 
 interface DraftQueryIdentity {
@@ -37,14 +38,27 @@ function draftApi(draftId: string) {
   return `/api/notifications/drafts/${draftId}/telegram`
 }
 
-export function useTelegramDraft(notificationId: number, savedMessage: () => string) {
+interface DraftOptions {
+  notificationId: () => number | undefined;
+  initialise: () => Promise<number>;
+  savedMessage: () => string;
+}
+
+interface DraftRequest {
+  action: DraftAction;
+  previous?: TelegramDraft;
+  ruleId?: number;
+  activate: boolean;
+}
+
+export function useTelegramDraft({ notificationId, initialise, savedMessage }: DraftOptions) {
   const route = useRoute()
   const router = useRouter()
   const queryClient = useQueryClient()
   const user = useUserStore()
   const userContext = captureQueryUser(queryClient, user.userId)
-  const storageKey = `announcement-input:${user.userId}:${notificationId}`
   const message = ref(savedMessage())
+  const isInputSaved = ref(false)
   const pendingId = ref<string | null>(null)
   const ready = ref(false)
   const hasLocalInput = ref(false)
@@ -84,9 +98,13 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
 
   const displayMessage = computed(() => draft.value?.message ?? message.value)
 
+  function storageKey(id: number | undefined) {
+    return `announcement-input:${userContext.userId}:${id ?? 'new'}`
+  }
+
   onMounted(() => {
     try {
-      const saved = sessionStorage.getItem(storageKey)
+      const saved = sessionStorage.getItem(storageKey(notificationId())) ?? sessionStorage.getItem(storageKey(undefined))
 
       if (saved && !routeDraftId.value) {
         const input: unknown = JSON.parse(saved)
@@ -95,6 +113,7 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
         if (parsed.success) {
           message.value = parsed.output.message
           pendingId.value = parsed.output.pendingId
+          isInputSaved.value = parsed.output.saved ?? Boolean(parsed.output.pendingId)
           hasLocalInput.value = true
         }
       }
@@ -119,14 +138,19 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
 
   useEventListener('focus', refresh)
 
-  function persistInput() {
+  function persistInput(id = notificationId()) {
     try {
       const input = JSON.stringify({
         message: message.value,
-        pendingId: pendingId.value
+        pendingId: pendingId.value,
+        saved: isInputSaved.value
       })
 
-      sessionStorage.setItem(storageKey, input)
+      sessionStorage.setItem(storageKey(id), input)
+
+      if (id !== undefined) {
+        sessionStorage.removeItem(storageKey(undefined))
+      }
     } catch {
       // Keep the text available in this tab when storage is disabled.
     }
@@ -137,6 +161,24 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
     hasLocalInput.value = true
 
     persistInput()
+  }
+
+  function saveInput(text: string) {
+    isInputSaved.value = true
+
+    updateMessage(text)
+  }
+
+  function resetLinkedInput(text: string) {
+    message.value = text
+    hasLocalInput.value = false
+    isInputSaved.value = false
+
+    try {
+      sessionStorage.removeItem(storageKey(notificationId()))
+    } catch {
+      // The linked message is saved on the server.
+    }
   }
 
   async function openSavedDraft(value: TelegramDraft) {
@@ -153,7 +195,7 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
       pendingId.value = null
 
       try {
-        sessionStorage.removeItem(storageKey)
+        sessionStorage.removeItem(storageKey(value.notificationId))
       } catch {
         // The saved draft can still be opened from its URL.
       }
@@ -163,6 +205,7 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
   async function editMessage(text: string) {
     pendingId.value = null
     actionError.value = ''
+    isInputSaved.value = false
 
     updateMessage(text)
     await router.replace({ path: announcementEditorPath })
@@ -214,13 +257,13 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
     return
   }
 
-  function requestAction(action: DraftAction, url: string, previous: TelegramDraft | undefined) {
+  function requestAction(url: string, { action, previous, ruleId, activate }: DraftRequest) {
     if (!previous) {
       return $fetch<TelegramDraft>(url, {
         method: 'PUT',
 
         body: {
-          notificationId,
+          notificationId: ruleId,
           message: message.value
         }
       })
@@ -231,7 +274,8 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
     const body = action === 'confirm'
       ? {
         attemptId: previous.attemptId,
-        candidateId: previous.candidate?.id
+        candidateId: previous.candidate?.id,
+        ...(activate ? { isActive: true } : {})
       }
       : { attemptId: previous.attemptId }
 
@@ -241,39 +285,44 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
     })
   }
 
-  async function runAction(action: DraftAction): Promise<TelegramDraft | undefined> {
-    if (busy.value || (action === 'start' && !canStart.value)) {
+  function isCurrentEditor() {
+    return isCurrentQueryUser(queryClient, userContext, user.userId) && route.path === announcementEditorPath
+  }
+
+  async function prepareRule() {
+    try {
+      const ruleId = notificationId() ?? await initialise()
+
+      if (!isCurrentEditor()) {
+        return
+      }
+
+      pendingId.value ??= crypto.randomUUID()
+
+      persistInput(ruleId)
+
+      return ruleId
+    } catch (error) {
+      console.error('Could not prepare an announcement rule', error)
+
+      if (isCurrentEditor()) {
+        actionError.value = 'Could not start Telegram setup. Please try again.'
+      }
+
       return
     }
+  }
 
-    const previous = draft.value
-
-    if (action === 'start' && !pendingId.value) {
-      pendingId.value = crypto.randomUUID()
-
-      persistInput()
-    }
-
+  async function performAction(input: DraftRequest) {
     const id = draftId.value
 
-    if (!id || (action !== 'start' && !previous) || (action === 'confirm' && !previous?.candidate)) {
+    if (!id) {
       return
-    }
-
-    if (action === 'edit' && previous && actionCompleted(action, previous, previous)) {
-      return finishAction(action, previous)
     }
 
     const key = draftKey.value
     const url = draftApi(id)
-
-    function isCurrentDraft() {
-      return isCurrentQueryUser(queryClient, userContext, user.userId) &&
-        route.path === announcementEditorPath && draftId.value === id
-    }
-
-    busy.value = action
-    actionError.value = ''
+    const isCurrentDraft = () => isCurrentEditor() && draftId.value === id
 
     try {
       await queryClient.cancelQueries({
@@ -285,7 +334,7 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
         return
       }
 
-      const value = await requestAction(action, url, previous)
+      const value = await requestAction(url, input)
 
       if (!isCurrentDraft()) {
         return
@@ -293,17 +342,63 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
 
       queryClient.setQueryData(key, value)
 
-      return await finishAction(action, value)
+      return await finishAction(input.action, value)
     } catch (error) {
       console.error('Announcement Telegram action failed', error)
 
       if (isCurrentDraft()) {
-        return await recoverAction(action, previous, isCurrentDraft)
+        return await recoverAction(input.action, input.previous, isCurrentDraft)
       }
 
       return
+    }
+  }
+
+  async function runAction(action: DraftAction, activate = false): Promise<TelegramDraft | undefined> {
+    if (busy.value || (action === 'start' && !canStart.value)) {
+      return
+    }
+
+    const previous = draft.value
+
+    if ((action !== 'start' && !previous) || (action === 'confirm' && !previous?.candidate)) {
+      return
+    }
+
+    if (action === 'edit' && previous && actionCompleted(action, previous, previous)) {
+      return finishAction(action, previous)
+    }
+
+    busy.value = action
+    actionError.value = ''
+
+    try {
+      let ruleId = notificationId()
+
+      if (action === 'start') {
+        ruleId = await prepareRule()
+
+        if (!ruleId) {
+          return
+        }
+      }
+
+      return await performAction({
+        action,
+        previous,
+        ruleId,
+        activate
+      })
     } finally {
       busy.value = null
+    }
+  }
+
+  async function editDraftInput() {
+    if (draft.value) {
+      await runAction('edit')
+    } else if (pendingId.value && canStart.value) {
+      await editMessage(message.value)
     }
   }
 
@@ -326,7 +421,12 @@ export function useTelegramDraft(notificationId: number, savedMessage: () => str
     busy,
     actionError,
     displayMessage,
+    hasLocalInput,
+    isInputSaved,
     updateMessage,
+    saveInput,
+    resetLinkedInput,
+    editDraftInput,
     runAction,
     refresh
   }

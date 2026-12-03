@@ -1,71 +1,52 @@
 <template>
   <div :class="$style.component">
     <NuxtLink to="/notifications" :class="$style.back">‹ Notifications</NuxtLink>
-    <h1>Stream online notifications</h1>
-
-    <div v-if="hasError || destinationError" :class="$style.feedback">
-      <p role="alert">{{ hasError ? 'Could not load notifications.' : 'Could not load the current Telegram channel.' }}</p>
-      <ActionControl variant="secondary" :busy="isFetching || isFetchingDestinations" @click="refreshRule">
-        Try again
-      </ActionControl>
+    <div :class="$style.heading">
+      <h1>Stream online notifications</h1>
+      <p v-if="notification === null">Send a Telegram message when your Twitch stream goes live.</p>
     </div>
 
-    <p v-if="isInitialLoading" role="status">Loading notifications…</p>
+    <div v-if="error" :class="$style.feedback">
+      <p role="alert">Could not load your notification settings.</p>
+      <ActionControl variant="secondary" :busy="isFetching" @click="refresh">Try again</ActionControl>
+    </div>
+    <p v-if="isInitialLoading && !error" role="status">Loading notification settings…</p>
 
-    <template v-else-if="notification">
-      <TelegramDraftEditor
-        :key="editorKey"
-        :notification-id="notification.id"
-        :destination="destination"
-        :is-rule-active="notification.isActive"
-        :rule-loaded="hasLoadedDestinations"
-        @confirmed="refreshRule"
-      >
-        <template #legacy="{ message }">
-          <details v-if="hasLoadedDestinations && !destination" :class="$style.legacy">
-            <summary>Use a previously verified channel</summary>
-            <TelegramChannels v-model="selectedChannel" />
+    <TelegramDraftEditor
+      v-if="showEditor"
+      :key="user.userId ?? undefined"
+      :notification-id="notification?.id"
+      :destination="destination"
+      :channel-title="channelTitle"
+      :twitch-channel="notification?.twitchChannel ?? ''"
+      :is-active="isActive"
+      :is-updating="isUpdating"
+      :rule-loaded="ruleLoaded"
+      :initialise="initialise"
+      :save-linked-message="saveLinkedMessage"
+      :toggle-linked-rule="toggleLinkedRule"
+      @confirmed="refresh"
+    />
 
-            <ActionControl
-              variant="secondary"
-              :busy="isCreatingNotification || selectedChannel === null"
-              @click="onCreateNotificationClick(message)"
-            >
-              Create notification
-            </ActionControl>
-          </details>
-        </template>
-      </TelegramDraftEditor>
-
-      <ActionControl variant="secondary" :busy="isDeletingNotification" @click="deleteNotification('stream.online')">
-        Delete notification
-      </ActionControl>
-    </template>
-
-    <template v-else-if="notification === null">
-      <p>No stream online notifications are set up yet.</p>
-
-      <ActionControl :busy="isInitializing" @click="initNotifications('stream.online')">
-        Create notification
-      </ActionControl>
-    </template>
+    <AnnouncementDelivery
+      v-if="channelTitle && destination"
+      :active="isActive"
+      :destination="destination"
+      :twitch-status="notification?.twitchStatus"
+      @updated="refresh"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import { NuxtLink } from '#components'
   import { definePageMeta, useHead } from '#imports'
-  import { defaultAnnouncementMessage } from '~~/constants'
-  import { getNotificationByType } from '~/composables/queries/notifications'
-  import { getByNotificationId } from '~/composables/queries/notification/destinations'
-  import { useDeleteNotification, useInitNotifications } from '~/composables/mutations/notifications'
-  import { useCreateTelegramNotification } from '~/composables/mutations/notification/destinations'
+  import { useInitNotifications } from '~/composables/mutations/notifications'
+  import { useStreamOnlineNotification } from '~/composables/use-stream-online-notification'
   import ActionControl from '~/components/ui/ActionControl.vue'
   import TelegramDraftEditor from '~/components/pages/notifications/stream-online/TelegramDraftEditor.vue'
-  import TelegramChannels from '~/components/pages/notifications/stream-online/TelegramChannels.vue'
-  import { computed, ref } from 'vue'
-  import { useQuery } from '@tanstack/vue-query'
-  import { useQueryFeedback } from '~/composables/use-query-feedback'
+  import AnnouncementDelivery from '~/components/pages/notifications/stream-online/AnnouncementDelivery.vue'
+  import { computed, ref, watch } from 'vue'
   import { useUserStore } from '~/stores/user'
 
   definePageMeta({
@@ -76,62 +57,60 @@
   useHead({ title: 'Stream online notifications | Pepega' })
 
   const user = useUserStore()
-  const { deleteNotification, isPending: isDeletingNotification } = useDeleteNotification()
-  const { initNotifications, isPending: isInitializing } = useInitNotifications()
-  const { createNotification, isPending: isCreatingNotification } = useCreateTelegramNotification()
-  const selectedChannel = ref<number | null>(null)
-  const queryOptions = getNotificationByType('stream.online')
-  const { data: notification, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-
-  const destinationOptions = computed(() => {
-    const options = getByNotificationId(notification.value?.id ?? 0)
-
-    return {
-      ...options,
-      enabled: options.enabled && Boolean(notification.value)
-    }
-  })
+  const { mutateAsync: initNotifications } = useInitNotifications()
 
   const {
-    data: destinations,
-    error: destinationError,
-    isFetching: isFetchingDestinations,
-    refetch: refetchDestinations
-  } = useQuery(destinationOptions)
+    notification, destination, channelTitle, isActive, isLoaded, error, isFetching, isUpdating, updateDestination, refresh
+  } = useStreamOnlineNotification()
 
-  const destination = computed(() => destinations.value?.find(({ config }) => config.type === 'telegram'))
-  const hasLoadedDestinations = computed(() => destinations.value !== undefined && !destinationError.value)
-  const editorKey = computed(() => `${user.userId}:${notification.value?.id}`)
+  const showEditor = ref(false)
+  const ruleLoaded = computed(() => isLoaded.value && !error.value)
+  const isInitialLoading = computed(() => !showEditor.value && !ruleLoaded.value)
 
-  const { hasError } = useQueryFeedback({
-    error,
-    isFetching,
-    queryKey: queryOptions.queryKey
-  })
+  watch(ruleLoaded, (loaded) => {
+    if (loaded) {
+      showEditor.value = true
+    }
+  }, { immediate: true })
 
-  const isInitialLoading = computed(() => isPending.value && !hasError.value)
+  async function initialise() {
+    const rule = notification.value ?? await initNotifications('stream.online')
 
-  function refreshRule() {
-    void refetch()
+    return rule.id
+  }
 
-    if (notification.value) {
-      void refetchDestinations()
+  function linkedDestination() {
+    const notificationId = notification.value?.id
+    const destinationId = destination.value?.id
+
+    if (!notificationId || !destinationId) {
+      throw new Error('Missing notification destination')
+    }
+
+    return {
+      notificationId,
+      destinationId
     }
   }
 
-  function onCreateNotificationClick(draftMessage: string) {
-    if (!notification.value || selectedChannel.value === null) {
-      return
-    }
+  async function saveLinkedMessage(message: string) {
+    const target = linkedDestination()
 
-    const message = draftMessage || defaultAnnouncementMessage
-
-    createNotification({
-      message,
-      notificationId: notification.value.id,
-      telegramChannelId: selectedChannel.value
+    await updateDestination({
+      ...target,
+      message
     })
   }
+
+  async function toggleLinkedRule(isActive: boolean) {
+    const target = linkedDestination()
+
+    await updateDestination({
+      ...target,
+      isActive
+    })
+  }
+
 </script>
 
 <style module>
@@ -142,13 +121,23 @@
     min-width: 0;
     width: 100%;
 
+    > section {
+      width: 100%;
+    }
+  }
+
+  .heading {
+    display: grid;
+    gap: var(--ui-spacing-sm);
+
     h1 {
       margin: 0;
       font: 800 var(--ui-font-size-title)/1.15 var(--ui-font-display);
     }
 
-    > section {
-      width: 100%;
+    p {
+      margin: 0;
+      color: var(--ui-color-muted);
     }
   }
 
@@ -156,14 +145,6 @@
     color: var(--ui-color-muted);
     font-size: var(--ui-font-size-small);
     font-weight: 700;
-  }
-
-  .legacy > summary {
-    cursor: pointer;
-  }
-
-  .legacy > * + * {
-    margin-top: var(--ui-spacing-md);
   }
 
   .feedback {

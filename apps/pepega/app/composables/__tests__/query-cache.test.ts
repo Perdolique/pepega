@@ -1,21 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, computed, effectScope, nextTick, reactive, ref, type EffectScope } from 'vue'
 import { useQuery, VueQueryPlugin } from '@tanstack/vue-query'
-import { $fetch, FetchError, createFetchError } from 'ofetch'
+import { $fetch, createFetchError } from 'ofetch'
 import { createAppQueryClient, watchQueryUser } from '~/utils/query-client'
-import { getTelegramVerificationFeedback } from '~/utils/telegram-verification-feedback'
 import { getNotificationByType } from '../queries/notifications'
-import { getTelegramChannels } from '../queries/telegram/channels'
 import { getByNotificationId } from '../queries/notification/destinations'
 import { useInitNotifications, useDeleteNotification } from '../mutations/notifications'
-import { useAddTelegramChannel } from '../mutations/telegram/add-channel'
-import { useDeleteTelegramChannel } from '../mutations/telegram/delete-channel'
-import { useCreateTelegramNotification } from '../mutations/notification/destinations'
 import { useQueryFeedback } from '../use-query-feedback'
-import { telegramQueryKeys } from '../keys/telegram'
+import { useStreamOnlineNotification } from '../use-stream-online-notification'
 import { notificationKeys } from '../keys/notifications'
 import { destinationKeys } from '../keys/notification/destinations'
-import type { TelegramChannelModel } from '~~/shared/models/telegram-channels'
 import type { NotificationDestinationModel, NotificationModel } from '~~/shared/models/notifications'
 
 const state = vi.hoisted<{ user: { userId: string | null }; loggerError: ReturnType<typeof vi.fn> }>(() => ({
@@ -46,22 +40,6 @@ const fetchMock = vi.mocked($fetch)
 let stopWatching: () => void
 let scopes: EffectScope[]
 
-const firstChannel: TelegramChannelModel = {
-  id: 1,
-  chatId: 'first_channel',
-  userId: 'alice',
-  isVerified: true
-}
-
-const secondChannel: TelegramChannelModel = {
-  id: 2,
-  chatId: 'second_channel',
-  userId: 'alice',
-  isVerified: true
-}
-
-const channels = [firstChannel, secondChannel]
-
 const notification: NotificationModel = {
   id: 10,
   isActive: true
@@ -74,8 +52,10 @@ const firstDestination: NotificationDestinationModel = {
   message: 'First announcement',
 
   connection: {
-    type: 'legacy',
-    username: firstChannel.chatId
+    type: 'confirmed',
+    title: 'First Telegram channel',
+    username: null,
+    accessLost: false
   }
 }
 
@@ -86,8 +66,10 @@ const secondDestination: NotificationDestinationModel = {
   message: 'Second announcement',
 
   connection: {
-    type: 'legacy',
-    username: secondChannel.chatId
+    type: 'confirmed',
+    title: 'Second Telegram channel',
+    username: 'second_channel',
+    accessLost: false
   }
 }
 
@@ -153,9 +135,9 @@ describe('query cache', () => {
   it('isolates application caches and applies the browser and server defaults', () => {
     const serverClient = createAppQueryClient(true)
 
-    queryClient.setQueryData(telegramQueryKeys.channels(), channels)
+    queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
 
-    expect(serverClient.getQueryData(telegramQueryKeys.channels())).toBeUndefined()
+    expect(serverClient.getQueryData(notificationKeys.byEventType('stream.online'))).toBeUndefined()
 
     expect(queryClient.getDefaultOptions().queries).toStrictEqual({
       staleTime: 5000,
@@ -357,179 +339,31 @@ describe('query cache', () => {
       expect(queryClient.getQueryData(newDestinationsKey)).toStrictEqual([secondDestination])
     })
 
-    it('keeps destination responses unique and refreshes the full list', async () => {
-      const queryKey = destinationKeys.byNotificationId(10)
+    it('keeps the message and channel in cache when pausing', async () => {
+      const ruleKey = notificationKeys.byEventType('stream.online')
+      const destinationKey = destinationKeys.byNotificationId(notification.id)
 
-      queryClient.setQueryData(queryKey, [firstDestination, secondDestination])
+      queryClient.setQueryData(ruleKey, notification)
+      queryClient.setQueryData(destinationKey, [firstDestination])
+      fetchMock.mockResolvedValueOnce(null)
 
-      const { value: query } = setup(() => useQuery({
-        ...getByNotificationId(10),
-        enabled: true
-      }))
+      const { value: settings } = setup(useStreamOnlineNotification)
 
-      const refresh = Promise.withResolvers<NotificationDestinationModel[]>()
-
-      fetchMock.mockResolvedValueOnce(secondDestination).mockReturnValueOnce(refresh.promise)
-
-      const { value: create } = setup(useCreateTelegramNotification)
-
-      const pending = create.mutateAsync({
-        notificationId: 10,
-        telegramChannelId: 1,
-        message: 'Hello'
+      await settings.updateDestination({
+        notificationId: notification.id,
+        destinationId: firstDestination.id,
+        isActive: false
       })
 
-      await expect.poll(() => fetchMock.mock.calls.length).toBe(2)
-      expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
-
-      refresh.resolve([firstDestination, secondDestination])
-
-      await pending
-
-      expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
-    })
-
-    it('loads every destination when creation finishes before the first list read', async () => {
-      const read = Promise.withResolvers<NotificationDestinationModel[]>()
-
-      fetchMock.mockReturnValueOnce(read.promise)
-        .mockResolvedValueOnce(secondDestination)
-        .mockResolvedValueOnce([firstDestination, secondDestination])
-
-      const { value: query } = setup(() => useQuery({
-        ...getByNotificationId(10),
-        enabled: true
-      }))
-
-      const { value: create } = setup(useCreateTelegramNotification)
-
-      await create.mutateAsync({
-        notificationId: 10,
-        telegramChannelId: 1,
-        message: 'Hello'
+      expect(queryClient.getQueryData(ruleKey)).toStrictEqual({
+        ...notification,
+        isActive: false
       })
 
-      read.resolve([firstDestination])
-      await nextTick()
-
-      expect(query.data.value).toStrictEqual([firstDestination, secondDestination])
-      expect(fetchMock).toHaveBeenCalledTimes(3)
-    })
-  })
-
-  describe('telegram channel mutations', () => {
-    it('refreshes the shared channel list after adding a channel', async () => {
-      queryClient.setQueryData(telegramQueryKeys.channels(), [firstChannel])
-
-      const { value: query } = setup(() => useQuery({
-        ...getTelegramChannels(),
-        enabled: true
-      }))
-
-      fetchMock.mockResolvedValueOnce(secondChannel).mockResolvedValueOnce(channels)
-
-      const { value: add } = setup(useAddTelegramChannel)
-
-      await add.mutateAsync('second_channel')
-
-      expect(query.data.value).toStrictEqual(channels)
-      expect(add.isPending.value).toBe(false)
-    })
-
-    it('replaces the first pending channel read after adding a channel', async () => {
-      const read = Promise.withResolvers<TelegramChannelModel[]>()
-
-      fetchMock.mockReturnValueOnce(read.promise)
-        .mockResolvedValueOnce(secondChannel)
-        .mockResolvedValueOnce([secondChannel])
-
-      const { value: query } = setup(() => useQuery({
-        ...getTelegramChannels(),
-        enabled: true
-      }))
-
-      const { value: add } = setup(useAddTelegramChannel)
-      const pending = add.mutateAsync('second_channel')
-
-      await expect.poll(() => fetchMock.mock.calls.length).toBe(3)
-
-      read.resolve([])
-
-      await pending
-
-      await nextTick()
-
-      const [, readOptions] = fetchMock.mock.calls[0] ?? []
-
-      expect(readOptions?.signal?.aborted).toBe(true)
-      expect(query.data.value).toStrictEqual([secondChannel])
-      expect(add.isPending.value).toBe(false)
-    })
-
-    it('cancels the active read, blocks another deletion and stays pending through refetch', async () => {
-      const read = Promise.withResolvers<TelegramChannelModel[]>()
-      const deletion = Promise.withResolvers<unknown>()
-      const refresh = Promise.withResolvers<TelegramChannelModel[]>()
-
-      queryClient.setQueryData(telegramQueryKeys.channels(), channels)
-      fetchMock.mockReturnValueOnce(read.promise).mockReturnValueOnce(deletion.promise).mockReturnValueOnce(refresh.promise)
-
-      const { value: query } = setup(() => useQuery({
-        ...getTelegramChannels(),
-        enabled: true
-      }))
-
-      const oldRead = query.refetch()
-      const { value: first, scope } = setup(useDeleteTelegramChannel)
-      const { value: second } = setup(useDeleteTelegramChannel)
-
-      first.mutate(1)
-      second.mutate(2)
-
-      await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual([secondChannel])
-
-      await oldRead
-
-      const [, readOptions] = fetchMock.mock.calls[0] ?? []
-
-      expect(readOptions?.signal?.aborted).toBe(true)
-      expect(fetchMock).toHaveBeenCalledTimes(2)
-      expect(second.isPending.value).toBe(true)
-
-      scope.stop()
-      deletion.resolve(null)
-
-      await expect.poll(() => fetchMock.mock.calls.length).toBe(3)
-      expect(second.isPending.value).toBe(true)
-
-      read.resolve(channels)
-      refresh.resolve([secondChannel])
-
-      await expect.poll(() => second.isPending.value).toBe(false)
-
-      expect(query.data.value).toStrictEqual([secondChannel])
-    })
-
-    it('restores the removed channel after an error even when its scope is gone', async () => {
-      const deletion = Promise.withResolvers<unknown>()
-      const failure = httpError(500)
-
-      queryClient.setQueryData(telegramQueryKeys.channels(), channels)
-      fetchMock.mockReturnValueOnce(deletion.promise)
-
-      const { value: remove, scope } = setup(useDeleteTelegramChannel)
-
-      remove.mutate(1)
-
-      await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual([secondChannel])
-
-      scope.stop()
-      deletion.reject(failure)
-
-      await expect.poll(() => queryClient.getQueryData(telegramQueryKeys.channels())).toStrictEqual(channels)
-
-      expect(queryClient.getQueryState(telegramQueryKeys.channels())?.isInvalidated).toBe(true)
-      expect(state.loggerError).toHaveBeenCalledWith('Failed to update query data', failure)
+      expect(queryClient.getQueryData(destinationKey)).toStrictEqual([{
+        ...firstDestination,
+        isActive: false
+      }])
     })
   })
 
@@ -537,7 +371,7 @@ describe('query cache', () => {
     it('clears query and mutation caches when the user changes', () => {
       const mutationCache = queryClient.getMutationCache()
 
-      queryClient.setQueryData(telegramQueryKeys.channels(), channels)
+      queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
       mutationCache.build(queryClient, { mutationKey: ['test'] })
 
       state.user.userId = null
@@ -573,89 +407,35 @@ describe('query cache', () => {
       expect(remainingQueries).toHaveLength(0)
     })
 
-    it.each([
-      {
-        name: 'channel addition',
+    it('ignores a pause response after changing to another account', async () => {
+      const response = Promise.withResolvers<null>()
+      const ruleKey = notificationKeys.byEventType('stream.online')
+      const destinationKey = destinationKeys.byNotificationId(notification.id)
 
-        launch: () => {
-          const { value: add } = setup(useAddTelegramChannel)
-
-          return add.mutateAsync('new_channel')
-        }
-      },
-      {
-        name: 'notification deletion',
-
-        launch: () => {
-          const { value: remove } = setup(useDeleteNotification)
-
-          return remove.mutateAsync('stream.online')
-        }
-      },
-      {
-        name: 'destination creation',
-
-        launch: () => {
-          const { value: create } = setup(useCreateTelegramNotification)
-
-          return create.mutateAsync({
-            notificationId: 10,
-            telegramChannelId: 1,
-            message: 'Hello'
-          })
-        }
-      }
-    ])('ignores late cache changes after $name in another session', async ({ launch }) => {
-      const response = Promise.withResolvers<unknown>()
-
-      queryClient.setQueryData(telegramQueryKeys.channels(), channels)
-      queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
-      queryClient.setQueryData(destinationKeys.byNotificationId(10), [firstDestination])
+      queryClient.setQueryData(ruleKey, notification)
+      queryClient.setQueryData(destinationKey, [firstDestination])
       fetchMock.mockReturnValueOnce(response.promise)
 
-      const pending = launch()
+      const { value: settings } = setup(useStreamOnlineNotification)
+
+      const pending = settings.updateDestination({
+        notificationId: notification.id,
+        destinationId: firstDestination.id,
+        isActive: false
+      })
 
       await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
 
       state.user.userId = 'bob'
 
-      queryClient.setQueryData(telegramQueryKeys.channels(), [secondChannel])
-      queryClient.setQueryData(notificationKeys.byEventType('stream.online'), notification)
-      queryClient.setQueryData(destinationKeys.byNotificationId(10), [firstDestination])
-
-      // A successful response is enough to run the callback; its model must be ignored.
-      response.resolve(secondDestination)
+      queryClient.setQueryData(ruleKey, notification)
+      queryClient.setQueryData(destinationKey, [secondDestination])
+      response.resolve(null)
 
       await pending
 
-      expect(queryClient.getQueryData(notificationKeys.byEventType('stream.online'))).toStrictEqual(notification)
-      expect(queryClient.getQueryData(destinationKeys.byNotificationId(10))).toStrictEqual([firstDestination])
-      expect(queryClient.getQueryState(telegramQueryKeys.channels())?.isInvalidated).toBe(false)
-      expect(queryClient.getQueryState(destinationKeys.byNotificationId(10))?.isInvalidated).toBe(false)
-    })
-
-    it('does not restore old channels when a deletion fails after logout', async () => {
-      const response = Promise.withResolvers<unknown>()
-
-      queryClient.setQueryData(telegramQueryKeys.channels(), channels)
-      fetchMock.mockReturnValueOnce(response.promise)
-
-      const { value: remove } = setup(useDeleteTelegramChannel)
-
-      remove.mutate(1)
-
-      await expect.poll(() => fetchMock.mock.calls.length).toBe(1)
-
-      state.user.userId = null
-
-      response.reject(httpError(500))
-
-      await expect.poll(() => remove.error.value).toBeInstanceOf(FetchError)
-
-      const cache = queryClient.getQueryCache()
-      const remainingQueries = cache.getAll()
-
-      expect(remainingQueries).toHaveLength(0)
+      expect(queryClient.getQueryData(ruleKey)).toStrictEqual(notification)
+      expect(queryClient.getQueryData(destinationKey)).toStrictEqual([secondDestination])
     })
   })
 
@@ -700,76 +480,4 @@ describe('query cache', () => {
     })
   })
 
-  describe('verification feedback', () => {
-    it.each([
-      {
-        status: 400,
-        message: 'Verification code not found or expired',
-        expected: 'This code has expired or is missing. Send a new code, then try again.',
-        needsNewCode: true
-      },
-      {
-        status: 400,
-        message: 'Invalid verification code',
-        expected: 'Incorrect code. Wait one minute, then check the code and try again.',
-        needsNewCode: false,
-        isInvalidCode: true
-      },
-      {
-        status: 429,
-        message: 'Invalid verification code',
-        expected: 'Too many requests. Wait one minute before trying again.',
-        needsNewCode: false
-      },
-      {
-        status: 400,
-        message: 'Private server details',
-        expected: 'Could not verify the channel. Please try again.',
-        needsNewCode: false
-      },
-      {
-        status: 500,
-        message: 'Private server details',
-        expected: 'Could not verify the channel. Please try again.',
-        needsNewCode: false
-      }
-    ])('offers safe recovery for verification $status: $message', ({ status, message, expected, needsNewCode, isInvalidCode }) => {
-      const error = httpError(status, message)
-      const feedback = getTelegramVerificationFeedback(error, 'verify')
-
-      const expectedFeedback = isInvalidCode
-        ? {
-          message: expected,
-          needsNewCode,
-          isInvalidCode: true
-        }
-        : {
-          message: expected,
-          needsNewCode
-        }
-
-      expect(feedback).toStrictEqual(expectedFeedback)
-    })
-
-    it('offers a wait for rate-limited sending and safe retry for other send failures', () => {
-      const rateLimit = httpError(429, 'Private server details')
-      const failure = httpError(400, 'Invalid verification code')
-      const limitedFeedback = getTelegramVerificationFeedback(rateLimit, 'send-code')
-      const failedFeedback = getTelegramVerificationFeedback(failure, 'send-code')
-
-      expect(limitedFeedback.message).toBe('Too many requests. Wait one minute before trying again.')
-      expect(failedFeedback.message).toBe('Could not send the verification code. Please try again.')
-      expect(failedFeedback).not.toHaveProperty('isInvalidCode')
-    })
-
-    it('uses safe retry text for non-HTTP failures', () => {
-      const error = new Error('Private connection details')
-      const feedback = getTelegramVerificationFeedback(error, 'verify')
-
-      expect(feedback).toStrictEqual({
-        message: 'Could not verify the channel. Please try again.',
-        needsNewCode: false
-      })
-    })
-  })
 })

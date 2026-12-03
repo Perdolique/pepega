@@ -6,6 +6,7 @@
   "author": "",
   "type": "module",
   "exports": {
+    "./announcement-deliveries": "./announcement-deliveries.ts",
     "./connection": "./connection.ts",
     "./constants": "./constants.ts",
     "./telegram-attempts": "./telegram-attempts.ts",

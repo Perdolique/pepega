@@ -21,6 +21,9 @@ export type TelegramAttemptStatus =
 
 export interface TelegramDraftCandidate {
   id: string;
+  chatId: number;
   title: string;
   username: string | null;
 }
+
+export type AnnouncementDeliveryStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped'

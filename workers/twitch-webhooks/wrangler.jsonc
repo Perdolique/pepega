@@ -29,17 +29,14 @@
     "custom_domain": true
   }],
 
-  "kv_namespaces": [{
-    "binding": "KV",
-    "id": "b331c1aeb9134b578548914dbf9adacc"
-  }],
-
   "placement": {
     "mode": "smart"
   },
 
+  "triggers": { "crons": ["*/15 * * * *"] },
   "env": {
     "staging": {
+      "triggers": { "crons": ["*/30 * * * *"] },
       "vars": {
         "TELEGRAM_BOT_NAME": "@pepega_app_test_bot",
         "PEPEGA_APP_ORIGIN": "https://pepega-staging.perdolique.workers.dev"
@@ -48,15 +45,11 @@
       "routes": [{
         "pattern": "pooque-staging.pepega.app",
         "custom_domain": true
-      }],
-
-      "kv_namespaces": [{
-        "binding": "KV",
-        "id": "b331c1aeb9134b578548914dbf9adacc"
       }]
     },
 
     "production": {
+      "triggers": { "crons": ["*/15 * * * *"] },
       "vars": {
         "TELEGRAM_BOT_NAME": "@pepega_app_bot",
         "PEPEGA_APP_ORIGIN": "https://pepega.app"
@@ -65,11 +58,6 @@
       "routes": [{
         "pattern": "pooque.pepega.app",
         "custom_domain": true
-      }],
-
-      "kv_namespaces": [{
-        "binding": "KV",
-        "id": "f891dd5cc6414ad2a480b05014b371cc"
       }]
     }
   }
