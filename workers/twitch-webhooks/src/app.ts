@@ -8,7 +8,14 @@ const onlineHandler = defineLazyEventHandler(async () => {
   return handler
 })
 
+const telegramHandler = defineLazyEventHandler(async () => {
+  const { telegramWebhookHandler } = await import('./telegram')
+
+  return telegramWebhookHandler
+})
+
 app.use('/online/**', onlineHandler)
+app.post('/telegram/webhook', telegramHandler)
 
 /**
  * Bind resources to your worker in `wrangler.jsonc`. After adding bindings, a type definition for the

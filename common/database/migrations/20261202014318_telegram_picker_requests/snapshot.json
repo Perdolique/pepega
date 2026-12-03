@@ -1,0 +1,119 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7846d7ff-d880-4bc9-acaf-a96b024524f4",
+  "prevIds": [
+    "f3c7d235-9f9a-4bac-9fad-4161284e9d42"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "telegramConnectionDrafts",
+        "pickerMessageId"
+      ],
+      "writes": [
+        "s|col|public.telegramConnectionDrafts.pickerMessageId",
+        "n|col|public.telegramConnectionDrafts.pickerMessageId",
+        "e|col|public.telegramConnectionDrafts.pickerMessageId"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "telegramConnectionDrafts",
+        "lastSentUpdateId"
+      ],
+      "writes": [
+        "s|col|public.telegramConnectionDrafts.lastSentUpdateId",
+        "n|col|public.telegramConnectionDrafts.lastSentUpdateId",
+        "e|col|public.telegramConnectionDrafts.lastSentUpdateId"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "telegramConnectionDrafts"
+      ],
+      "writes": [
+        "s|uq|public.telegramConnectionDrafts.telegramConnectionDrafts_botName_senderId_pickerMessageId_unique",
+        "n|uq|public.telegramConnectionDrafts.telegramConnectionDrafts_botName_senderId_pickerMessageId_unique",
+        "e|uq|public.telegramConnectionDrafts.telegramConnectionDrafts_botName_senderId_pickerMessageId_unique",
+        "n|con|public.telegramConnectionDrafts.telegramConnectionDrafts_botName_senderId_pickerMessageId_unique",
+        "n|rel|public.telegramConnectionDrafts_botName_senderId_pickerMessageId_unique"
+      ],
+      "reads": [
+        "n|tbl|public.telegramConnectionDrafts",
+        "n|sch|public",
+        "n|col|public.telegramConnectionDrafts.botName",
+        "n|col|public.telegramConnectionDrafts.senderId",
+        "n|col|public.telegramConnectionDrafts.pickerMessageId"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "pickerMessageId",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "lastSentUpdateId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegramConnectionDrafts",
+        "name": "telegramConnectionDrafts_botName_senderId_pickerMessageId_unique",
+        "nameExplicit": false,
+        "columns": [
+          "botName",
+          "senderId",
+          "pickerMessageId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

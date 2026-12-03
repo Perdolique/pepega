@@ -1,0 +1,1 @@
+ALTER TABLE "telegramConnectionDrafts" RENAME CONSTRAINT "telegramConnectionDrafts_botName_senderId_pickerMessageId_uniqu" TO "telegram_draft_bot_sender_picker_unique";

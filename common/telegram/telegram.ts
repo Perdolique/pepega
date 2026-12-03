@@ -2,6 +2,8 @@ import { createLogger } from '@pepega/utils/logger'
 import { FetchError, ofetch } from 'ofetch'
 import { validateBotToken } from './utils/validation'
 
+export { sendPrivateMessage, type TelegramChannelPickerKeyboard } from './private-message'
+
 // TODO: Improve types
 interface SuccessResult {
   ok: true;

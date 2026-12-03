@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http'
 import { promisify } from 'node:util'
 import { neonConfig } from '@neondatabase/serverless'
 import { createApp, createRouter, toNodeListener } from '@nuxt/nitro-server/h3'
+import { claimTelegramAttempt, markTelegramUpdateSent } from '@pepega/database/telegram-attempts'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { defineEventHandler, getRouterParam } from 'nuxt/server'
 import * as v from 'valibot'
@@ -18,11 +19,15 @@ import apiSessionCheck from '../../middleware/1.api-session-check'
 import databaseMiddleware from '../../middleware/2.database'
 import { createDatabase, tables } from '../../utils/database'
 import { updateAppSession } from '../../utils/session'
-import { claimTelegramAttempt, clearExpiredTelegramSenders } from '../../utils/telegram-drafts'
+import { clearExpiredTelegramSenders } from '../../utils/telegram-drafts'
 
 const { botName } = vi.hoisted(() => ({ botName: '@pepega_app_test_bot' }))
 const encryptionKey = 'telegram-draft-integration-encryption-key'
 const fiveMinutes = 300_000
+
+interface WebhookWorker {
+  fetch: (request: Request, env: Record<string, string>, context: object) => Promise<Response>;
+}
 
 vi.mock(import('nuxt/server'), async (importOriginal) => {
   const nuxt = await importOriginal()
@@ -511,7 +516,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const wrongBot = await claimTelegramAttempt(db, {
       token,
       senderId: '12345',
-      botName: '@other_bot'
+      botName: '@other_bot',
+      messageId: 100
     })
 
     expect(wrongBot).toBeNull()
@@ -521,14 +527,19 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const pendingClaims = senderIds.map((senderId) => claimTelegramAttempt(db, {
       token,
       senderId,
-      botName
+      botName,
+      messageId: 101
     }))
 
     const claims = await Promise.all(pendingClaims)
+    const expiresAt = new Date(first.expiresAt)
 
     const expectedClaim = {
       draftId,
       attemptId: first.attemptId,
+      pickerMessageId: 101,
+      lastSentUpdateId: null,
+      expiresAt,
       twitchChannel
     }
 
@@ -544,7 +555,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const retry = await claimTelegramAttempt(db, {
       token,
       senderId: winningSender,
-      botName
+      botName,
+      messageId: 102
     })
 
     expect(retry).toStrictEqual(expectedClaim)
@@ -585,14 +597,19 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const claimInput = {
       token,
       senderId,
-      botName
+      botName,
+      messageId: 201
     }
 
     const claim = await claimTelegramAttempt(db, claimInput)
+    const expiresAt = new Date(initial.expiresAt)
 
     expect(claim).toStrictEqual({
       draftId,
       attemptId: initial.attemptId,
+      pickerMessageId: 201,
+      lastSentUpdateId: null,
+      expiresAt,
       twitchChannel
     })
 
@@ -653,7 +670,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
     await expectActiveDeliveryUnchanged()
   })
 
-  it('restarts directly from choosing and lets a new sender claim the replacement link', async () => {
+  it('lets a new sender claim a replacement attempt with fresh buttons and a clear delivery marker', async () => {
     const draftId = randomUUID()
 
     const input = requestWithBody(ownerCookie, {
@@ -668,16 +685,32 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const claimInput = {
       token,
       senderId: '12345',
-      botName
+      botName,
+      messageId: 301
     }
 
     const claim = await claimTelegramAttempt(db, claimInput)
+    const expiresAt = new Date(initial.expiresAt)
 
     expect(claim).toStrictEqual({
       draftId,
       attemptId: initial.attemptId,
+      pickerMessageId: 301,
+      lastSentUpdateId: null,
+      expiresAt,
       twitchChannel
     })
+
+    await markTelegramUpdateSent(db, {
+      attemptId: initial.attemptId,
+      senderId: claimInput.senderId,
+      botName,
+      updateId: 399
+    })
+
+    const sent = await claimTelegramAttempt(db, claimInput)
+
+    expect(sent?.lastSentUpdateId).toBe(399)
 
     const command = requestWithBody(secondOwnerCookie, { attemptId: initial.attemptId }, 'POST')
     const before = await readDatabaseTime()
@@ -708,16 +741,223 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const newClaim = await claimTelegramAttempt(db, {
       token: newToken,
       senderId: '54321',
-      botName
+      botName,
+      messageId: 302
     })
 
     expect(staleClaim).toBeNull()
 
+    const restartedExpiry = new Date(restarted.expiresAt)
+
     expect(newClaim).toStrictEqual({
       draftId,
       attemptId: restarted.attemptId,
+      pickerMessageId: 302,
+      lastSentUpdateId: null,
+      expiresAt: restartedExpiry,
       twitchChannel
     })
+  })
+
+  it('keeps the picker attached to its draft across webhook retries and other private starts', { timeout: 15_000 }, async () => {
+    const draftId = randomUUID()
+    const otherDraftId = randomUUID()
+
+    const input = requestWithBody(ownerCookie, {
+      notificationId,
+      message
+    })
+
+    const [first, second] = await Promise.all([
+      requestDraft(draftId, '', input).then(readSuccess),
+      requestDraft(otherDraftId, '', input).then(readSuccess)
+    ])
+
+    const { token } = parseStartLink(first.startUrl)
+    const { token: otherToken } = parseStartLink(second.startUrl)
+    const senderId = 12345
+    const webhookSecret = 'pepega-test-telegram-webhook-secret'
+
+    const webhookHeaders = new Headers({
+      'content-type': 'application/json',
+      'x-telegram-bot-api-secret-token': webhookSecret
+    })
+
+    // oxlint-disable-next-line node/no-process-env -- Use the dedicated integration database from the suite setup.
+    const databaseUrl = process.env.PEPEGA_TELEGRAM_TEST_DATABASE_URL
+
+    assert.ok(databaseUrl)
+
+    const env = {
+      DATABASE_URL: databaseUrl,
+      TELEGRAM_BOT_NAME: botName,
+      TELEGRAM_BOT_TOKEN: 'test-bot-token',
+      TELEGRAM_WEBHOOK_SECRET: webhookSecret
+    }
+
+    // Load the Worker at runtime because it compiles against a different H3 version.
+    const { default: worker } = await vi.importActual<{ default: WebhookWorker }>(
+      '../../../../../workers/twitch-webhooks/src/app.ts'
+    )
+
+    function startUpdate(startToken: string, messageId: number, options?: { userId?: number; chatType?: string }) {
+      const { userId = senderId, chatType = 'private' } = options ?? {}
+
+      return {
+        update_id: 2_500_000_000 + messageId,
+
+        message: {
+          message_id: messageId,
+          text: `/start ${startToken}`,
+
+          from: {
+            id: userId,
+            is_bot: false
+          },
+
+          chat: {
+            id: userId,
+            type: chatType
+          }
+        }
+      }
+    }
+
+    function receiveBody(body: string, headers = webhookHeaders) {
+      const request = new Request('https://webhooks.example.test/telegram/webhook', {
+        method: 'POST',
+        headers,
+        body
+      })
+
+      return worker.fetch(request, env, {})
+    }
+
+    function receiveUpdate(update: object, headers = webhookHeaders) {
+      const body = JSON.stringify(update)
+
+      return receiveBody(body, headers)
+    }
+
+    const sentMessageSchema = v.object({
+      chat_id: v.number(),
+      text: v.string(),
+
+      reply_markup: v.optional(v.object({
+        keyboard: v.array(v.array(v.object({
+          request_chat: v.object({ request_id: v.number() })
+        })))
+      }))
+    })
+
+    const sentMessages: v.InferOutput<typeof sentMessageSchema>[] = []
+    const originalFetch = globalThis.fetch
+
+    const telegramFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
+      const url = resource instanceof Request ? resource.url : String(resource)
+      const requestUrl = new URL(url)
+
+      if (requestUrl.hostname !== 'api.telegram.org') {
+        return originalFetch(resource, init)
+      }
+
+      assert.equal(url, 'https://api.telegram.org/bottest-bot-token/sendMessage')
+      assert.equal(init?.method, 'POST')
+      assert.ok(typeof init?.body === 'string')
+
+      const json: unknown = JSON.parse(init.body)
+      const sent = v.parse(sentMessageSchema, json)
+
+      sentMessages.push(sent)
+
+      if (sentMessages.length === 1) {
+        throw new TypeError('Telegram response lost after send')
+      }
+
+      return Response.json({
+        ok: true,
+        result: { message_id: 900 }
+      })
+    })
+
+    try {
+      const update = startUpdate(token, 501)
+      const invalidHeaders = new Headers(webhookHeaders)
+
+      invalidHeaders.set('x-telegram-bot-api-secret-token', 'wrong-secret')
+
+      await expect(receiveBody('{', invalidHeaders)).resolves.toHaveProperty('status', 403)
+      await expect(receiveBody('{')).resolves.toHaveProperty('status', 400)
+
+      const invalid = await receiveUpdate(update, invalidHeaders)
+      const group = await receiveUpdate(startUpdate(token, 502, { chatType: 'group' }))
+
+      expect(invalid.status).toBe(403)
+      expect(group.status).toBe(204)
+      expect(sentMessages).toHaveLength(0)
+      await expect(readDraftSender(draftId)).resolves.toBeNull()
+
+      await expect(receiveUpdate(update)).resolves.toHaveProperty('status', 503)
+      await expect(receiveUpdate(update)).resolves.toHaveProperty('status', 204)
+      await expect(receiveUpdate(update)).resolves.toHaveProperty('status', 204)
+
+      expect(sentMessages).toHaveLength(2)
+      expect(sentMessages[0]).toStrictEqual(sentMessages[1])
+      expect(sentMessages[1]?.text).toContain(twitchChannel.displayName)
+
+      expect(sentMessages[1]).toMatchObject({
+        chat_id: senderId,
+
+        reply_markup: {
+          keyboard: [
+            [{ request_chat: { request_id: 501 } }],
+            [{ request_chat: { request_id: -501 } }]
+          ]
+        }
+      })
+
+      await expect(receiveUpdate(startUpdate(otherToken, 503))).resolves.toHaveProperty('status', 204)
+      await expect(receiveUpdate(startUpdate(token, 504))).resolves.toHaveProperty('status', 204)
+      await expect(receiveUpdate(update)).resolves.toHaveProperty('status', 204)
+      await expect(receiveUpdate(startUpdate(token, 505, { userId: 54321 }))).resolves.toHaveProperty('status', 204)
+
+      expect(sentMessages).toHaveLength(5)
+
+      expect(sentMessages[2]?.reply_markup?.keyboard).toStrictEqual([
+        [{ request_chat: { request_id: 503 } }],
+        [{ request_chat: { request_id: -503 } }]
+      ])
+
+      expect(sentMessages[3]).toStrictEqual(sentMessages[1])
+
+      expect(sentMessages[4]).toStrictEqual({
+        chat_id: 54321,
+        text: 'Open your announcement draft in Pepega and start a new Telegram connection.'
+      })
+
+      const cancel = requestWithBody(ownerCookie, { attemptId: first.attemptId }, 'POST')
+      const cancelled = await requestDraft(draftId, '/cancel', cancel)
+
+      expect(cancelled.status).toBe(200)
+      await expect(receiveUpdate(startUpdate(token, 506))).resolves.toHaveProperty('status', 204)
+
+      expect(sentMessages[5]).toStrictEqual({
+        chat_id: senderId,
+        text: 'Open your announcement draft in Pepega and start a new Telegram connection.'
+      })
+
+      await db
+        .update(tables.telegramConnectionDrafts)
+        .set({ expiresAt: sql`clock_timestamp() - interval '1 minute'` })
+        .where(
+          eq(tables.telegramConnectionDrafts.id, otherDraftId)
+        )
+
+      await expect(receiveUpdate(startUpdate(otherToken, 507))).resolves.toHaveProperty('status', 204)
+      expect(sentMessages[6]).toStrictEqual(sentMessages[5])
+    } finally {
+      telegramFetch.mockRestore()
+    }
   })
 
   it('expires by the database clock, clears only expired senders and preserves the message on restart', async () => {
@@ -744,7 +984,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const claimInput = {
       token,
       senderId,
-      botName
+      botName,
+      messageId: 401
     }
 
     const [claim, freshClaim] = await Promise.all([
@@ -752,21 +993,31 @@ describe('the Telegram draft API with PostgreSQL', () => {
       claimTelegramAttempt(db, {
         token: freshToken,
         senderId: freshSenderId,
-        botName
+        botName,
+        messageId: 402
       })
     ])
 
     expect(initial.message).toBe('')
 
+    const expiresAt = new Date(initial.expiresAt)
+    const freshExpiry = new Date(fresh.expiresAt)
+
     expect(claim).toStrictEqual({
       draftId,
       attemptId: initial.attemptId,
+      pickerMessageId: 401,
+      lastSentUpdateId: null,
+      expiresAt,
       twitchChannel
     })
 
     expect(freshClaim).toStrictEqual({
       draftId: freshDraftId,
       attemptId: fresh.attemptId,
+      pickerMessageId: 402,
+      lastSentUpdateId: null,
+      expiresAt: freshExpiry,
       twitchChannel
     })
 
@@ -819,7 +1070,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const replacementClaim = await claimTelegramAttempt(db, {
       token: newToken,
       senderId,
-      botName
+      botName,
+      messageId: 403
     })
 
     expect(restarted.status).toBe('waiting')
@@ -827,9 +1079,14 @@ describe('the Telegram draft API with PostgreSQL', () => {
     expect(restarted.attemptId).not.toBe(initial.attemptId)
     expect(newToken).not.toBe(token)
 
+    const restartedExpiry = new Date(restarted.expiresAt)
+
     expect(replacementClaim).toStrictEqual({
       draftId,
       attemptId: restarted.attemptId,
+      pickerMessageId: 403,
+      lastSentUpdateId: null,
+      expiresAt: restartedExpiry,
       twitchChannel
     })
 

@@ -8,6 +8,7 @@
   "exports": {
     "./connection": "./connection.ts",
     "./constants": "./constants.ts",
+    "./telegram-attempts": "./telegram-attempts.ts",
     "./types": "./types.ts"
   },
   "scripts": {

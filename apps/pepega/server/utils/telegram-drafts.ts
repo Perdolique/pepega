@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { and, eq, gt, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
 import { createError, useRuntimeConfig } from 'nuxt/server'
 import { decrypt, encrypt } from '@pepega/utils/crypto'
 import { tables, type createDatabase } from './database'
@@ -197,6 +197,8 @@ export async function changeTelegramAttempt(db: Database, input: ChangeAttempt) 
         ...attempt,
         status: 'waiting',
         senderId: null,
+        pickerMessageId: null,
+        lastSentUpdateId: null,
         candidate: null
       })
       .where(current)
@@ -206,6 +208,8 @@ export async function changeTelegramAttempt(db: Database, input: ChangeAttempt) 
       .set({
         status: 'cancelled',
         senderId: null,
+        pickerMessageId: null,
+        lastSentUpdateId: null,
         candidate: null
       })
       .where(
@@ -229,60 +233,15 @@ export async function changeTelegramAttempt(db: Database, input: ChangeAttempt) 
   return result
 }
 
-interface TelegramClaim {
-  token: string;
-  senderId: string;
-  botName: string;
-}
-
-/** Called only after the bot adapter authenticates a private Telegram update. */
-export async function claimTelegramAttempt(db: Database, input: TelegramClaim) {
-  const { token, senderId, botName } = input
-
-  if (!/^[\w-]{43}$/u.test(token) || !/^[1-9]\d*$/u.test(senderId)) {
-    return null
-  }
-
-  const tokenHash = createHash('sha256').update(token).digest('hex')
-
-  const [claim] = await db
-    .update(drafts)
-    .set({
-      status: 'choosing',
-      senderId
-    })
-    .from(notifications)
-    .innerJoin(streamers, eq(streamers.id, notifications.streamerId))
-    .where(
-      and(
-        eq(drafts.notificationId, notifications.id),
-        eq(streamers.userId, drafts.userId),
-        eq(drafts.tokenHash, tokenHash),
-        eq(drafts.botName, botName),
-        gt(drafts.expiresAt, sql`clock_timestamp()`),
-        or(
-          eq(drafts.status, 'waiting'),
-          and(
-            eq(drafts.status, 'choosing'),
-            eq(drafts.senderId, senderId)
-          )
-        )
-      )
-    )
-    .returning({
-      draftId: drafts.id,
-      attemptId: drafts.attemptId,
-      twitchChannel
-    })
-
-  return claim ?? null
-}
-
 export async function clearExpiredTelegramSenders(db: Database) {
   // A concurrent restart sets a fresh deadline, so this update skips the new attempt.
   await db
     .update(drafts)
-    .set({ senderId: null })
+    .set({
+      senderId: null,
+      pickerMessageId: null,
+      lastSentUpdateId: null
+    })
     .where(
       and(
         isNotNull(drafts.senderId),
