@@ -1,11 +1,11 @@
 import * as v from 'valibot'
 import type { RequestEvent } from 'nuxt/server'
 import { parseRouterParams } from './request-validation'
+import { announcementDraftIdSchema } from '@pepega/telegram/announcement-draft'
 
-const uuidSchema = v.pipe(v.string(), v.uuid(), v.toLowerCase())
-const draftParams = v.object({ draftId: uuidSchema })
+const draftParams = v.object({ draftId: announcementDraftIdSchema })
 
-export const attemptBody = v.strictObject({ attemptId: uuidSchema })
+export const attemptBody = v.strictObject({ attemptId: announcementDraftIdSchema })
 
 export function prepareTelegramDraftResponse(event: RequestEvent) {
   event.res.headers.set('Cache-Control', 'private, no-store')

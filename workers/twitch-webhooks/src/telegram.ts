@@ -2,9 +2,11 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createDrizzle } from '@pepega/database/connection'
 import { claimTelegramAttempt, markTelegramUpdateSent } from '@pepega/database/telegram-attempts'
 import { sendPrivateMessage, type TelegramChannelPickerKeyboard } from '@pepega/telegram'
+import { announcementDraftReturnPath } from '@pepega/telegram/announcement-draft'
 import { defineHandler, HTTPError, noContent, readBody } from 'h3'
 import * as v from 'valibot'
 import logger from './logger'
+import { handleTelegramPickerSelection, telegramPickerSelection } from './telegram-selection'
 
 const webhookSecretPattern = /^[\w-]{1,256}$/u
 const botNamePattern = /^@[a-z\d_]+$/iu
@@ -112,21 +114,8 @@ function retryBeforeExpiry(expiresAt: Date, retryAfter?: number) {
   }
 }
 
-export const telegramWebhookHandler = defineHandler(async (event) => {
-  const { env } = event.context.cloudflare
-  const providedSecret = event.req.headers.get('x-telegram-bot-api-secret-token')
-
-  authenticateTelegramWebhook(providedSecret, env.TELEGRAM_WEBHOOK_SECRET)
-
-  const body: unknown = await readBody(event)
-  const update = v.safeParse(privateMessageUpdate, body)
-
-  // Channel choices and membership updates are handled by the follow-up connection steps.
-  if (!update.success) {
-    return noContent()
-  }
-
-  const { update_id: updateId, message } = update.output
+async function handleTelegramStart(env: Env, update: v.InferOutput<typeof privateMessageUpdate>) {
+  const { update_id: updateId, message } = update
   const command = startCommand.exec(message.text)
 
   if (!command || message.chat.id !== message.from.id) {
@@ -161,9 +150,12 @@ export const telegramWebhookHandler = defineHandler(async (event) => {
   let keyboard: TelegramChannelPickerKeyboard | undefined
 
   if (claim) {
-    const channelName = claim.twitchChannel.displayName || claim.twitchChannel.login
+    const channelName = claim.twitchChannel.displayName || claim.twitchChannel.login || claim.twitchChannel.broadcasterId
+    const returnUrl = new URL(announcementDraftReturnPath, env.PEPEGA_APP_ORIGIN)
 
-    text = `Choose a Telegram channel for ${channelName} on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.`
+    returnUrl.searchParams.set('draftId', claim.draftId)
+
+    text = `Choose a Telegram channel for ${channelName} on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.\n\nReturn to draft: ${returnUrl.href}`
     keyboard = pickerKeyboard(claim.pickerMessageId)
   }
 
@@ -194,4 +186,28 @@ export const telegramWebhookHandler = defineHandler(async (event) => {
   }
 
   return noContent()
+}
+
+export const telegramWebhookHandler = defineHandler(async (event) => {
+  const { env } = event.context.cloudflare
+  const providedSecret = event.req.headers.get('x-telegram-bot-api-secret-token')
+
+  authenticateTelegramWebhook(providedSecret, env.TELEGRAM_WEBHOOK_SECRET)
+
+  const body: unknown = await readBody(event)
+  const selection = v.safeParse(telegramPickerSelection, body)
+
+  if (selection.success) {
+    await handleTelegramPickerSelection(env, selection.output)
+
+    return noContent()
+  }
+
+  const update = v.safeParse(privateMessageUpdate, body)
+
+  if (!update.success) {
+    return noContent()
+  }
+
+  return handleTelegramStart(env, update.output)
 })

@@ -104,3 +104,19 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: pnpm --filter @pepega/twitch-webhooks run deploy:${{ github.event_name == 'push' && 'production' || 'staging' }}
+
+  retire-telegram-username:
+    needs: [deploy, deploy-webhooks]
+    runs-on: ubuntu-26.04
+    environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+    concurrency:
+      group: database-migration-${{ github.event_name == 'push' && 'production' || 'staging' }}
+      queue: max
+    steps:
+      - uses: Perdolique/automations/.github/actions/setup-pnpm@v4
+        with:
+          install-dependencies: 'false'
+      - name: Retire Telegram username storage
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f common/database/retire-telegram-username.sql

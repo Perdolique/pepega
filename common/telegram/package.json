@@ -7,8 +7,6 @@
   "type": "module",
   "main": "./telegram.ts",
   "dependencies": {
-    "@pepega/utils": "workspace:*",
-    "ofetch": "catalog:",
     "valibot": "catalog:"
   }
 }

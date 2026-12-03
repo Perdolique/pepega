@@ -15,35 +15,31 @@ export default defineEventHandler(async (
 ) : Promise<NotificationModel> => {
   const { eventType } = await readValidatedBody(event, routeParamsSchema)
   const { userId, db } = event.context
+  const { notifications, streamers } = tables
 
-  const streamer = db
-    .$with('streamer')
-    .as(
-      db.select({
-        id: tables.streamers.id
-      })
-      .from(tables.streamers)
-      .where(
-        eq(tables.streamers.userId, userId)
-      )
-    )
+  const ownedRule = db.select({
+    streamerId: streamers.id,
+    eventType: sql<string>`${eventType}`.as('eventType')
+  })
+    .from(streamers)
+    .where(eq(streamers.userId, userId))
 
   const [notification] = await db
-    .with(streamer)
-    .insert(tables.notifications)
-    .values({
-      eventType,
-      streamerId: sql`(SELECT id FROM ${streamer})`
+    .insert(notifications)
+    .select(ownedRule)
+    .onConflictDoUpdate({
+      target: [notifications.streamerId, notifications.eventType],
+      set: { eventType }
     })
     .returning({
-      id: tables.notifications.id,
-      isActive: tables.notifications.isActive
+      id: notifications.id,
+      isActive: notifications.isActive
     })
 
   if (notification === undefined) {
     throw createError({
-      status: 400,
-      statusText: 'Failed to create notification'
+      status: 404,
+      statusText: 'Streamer not found'
     })
   }
 

@@ -60,7 +60,8 @@ export async function sendPrivateMessage({ botToken, chatId, text, keyboard }: P
   const body = JSON.stringify({
     chat_id: chatId,
     text,
-    reply_markup: keyboard
+    reply_markup: keyboard,
+    link_preview_options: { is_disabled: true }
   })
 
   try {
@@ -71,7 +72,9 @@ export async function sendPrivateMessage({ botToken, chatId, text, keyboard }: P
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body,
-      redirect: 'error',
+
+      // Stop redirects on Workers without requiring the fetch_redirect_error flag.
+      redirect: 'manual',
       signal
     })
 

@@ -50,7 +50,6 @@
 
       "vars": {
         "WEBHOOK_BASE_URL": "https://pooque-staging.pepega.app/",
-        "PEPEGA_DEBUG": "1",
         "NUXT_PUBLIC_TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
       },
 

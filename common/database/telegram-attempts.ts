@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { tables, type createDrizzle } from './connection'
+import type { TelegramDraftCandidate } from './types'
 
 type Database = ReturnType<typeof createDrizzle>
 
@@ -96,4 +97,51 @@ export async function markTelegramUpdateSent(db: Database, input: SentTelegramUp
         or(isNull(drafts.lastSentUpdateId), lt(drafts.lastSentUpdateId, updateId))
       )
     )
+}
+
+interface PickerRequest {
+  botName: string;
+  senderId: string;
+  requestId: number;
+}
+
+function livePickerRequest({ botName, senderId, requestId }: PickerRequest) {
+  const messageId = Math.abs(requestId)
+
+  return and(
+    eq(drafts.botName, botName),
+    eq(drafts.senderId, senderId),
+    eq(drafts.pickerMessageId, messageId),
+    eq(drafts.status, 'choosing'),
+    gt(drafts.expiresAt, sql`clock_timestamp()`)
+  )
+}
+
+export async function readTelegramPickerRequest(db: Database, request: PickerRequest) {
+  const [attempt] = await db.select({
+    draftId: drafts.id,
+    attemptId: drafts.attemptId,
+    expiresAt: drafts.expiresAt
+  })
+    .from(drafts)
+    .where(livePickerRequest(request))
+
+  return attempt
+}
+
+interface CompletePickerRequest extends PickerRequest {
+  attemptId: string;
+  candidate: TelegramDraftCandidate | null;
+}
+
+export async function completeTelegramPickerRequest(db: Database, request: CompletePickerRequest) {
+  const [result] = await db.update(drafts)
+    .set({
+      candidate: request.candidate,
+      status: request.candidate ? 'awaiting_confirmation' : 'failed'
+    })
+    .where(and(livePickerRequest(request), eq(drafts.attemptId, request.attemptId)))
+    .returning({ id: drafts.id })
+
+  return result
 }

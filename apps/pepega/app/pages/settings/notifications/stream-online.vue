@@ -1,174 +1,156 @@
 <template>
-  <PageBase title="Stream Online notifications">
-    <QueryErrorState
-      v-if="hasError"
-      message="Could not load notifications. Please try again."
-      :is-retrying="isFetching"
-      :is-blocking="!hasLoadedNotification"
-      :restore-focus="restoreQueryFocus"
-      @retry="refetch()"
-    />
+  <div :class="$style.component">
+    <NuxtLink to="/notifications" :class="$style.back">‹ Notifications</NuxtLink>
+    <div :class="$style.heading">
+      <h1>Stream online notifications</h1>
+      <p v-if="notification === null">Send a Telegram message when your Twitch stream goes live.</p>
+    </div>
 
-    <LoadingState v-if="isInitialLoading">
-      Loading notifications...
-    </LoadingState>
+    <div v-if="error" :class="$style.feedback">
+      <p role="alert">Could not load your notification settings.</p>
+      <ActionControl variant="secondary" :busy="isFetching" @click="refresh">Try again</ActionControl>
+    </div>
+    <p v-if="isInitialLoading && !error" role="status">Loading notification settings…</p>
 
-    <div
-      v-else-if="notification"
-      ref="recoveryTarget"
-      :class="$style.cards"
-      role="group"
-      aria-label="Stream online notification settings"
-      tabindex="-1"
+    <TelegramDraftEditor
+      v-if="showEditor"
+      :key="user.userId ?? undefined"
+      :notification-id="notification?.id"
+      :destination="destination"
+      :channel-title="channelTitle"
+      :is-active="isActive"
+      :is-updating="isUpdating"
+      :rule-loaded="ruleLoaded"
+      :initialise="initialise"
+      :save-linked-message="saveLinkedMessage"
+      :toggle-linked-rule="toggleLinkedRule"
+      @confirmed="refresh"
     >
-      <BaseCard :class="$style.card">
-        <section :class="$style.formSection">
-          <fieldset :class="$style.fieldset">
-            <legend>Telegram channels</legend>
-
-            <TelegramChannels v-model="selectedChannel" />
-          </fieldset>
-
-          <fieldset :class="$style.fieldset">
-            <legend>Notification message</legend>
-
-            <textarea
-              :class="$style.message"
-              v-model="notificationMessage"
-              :placeholder="defaultMessage"
-              :disabled="isMessageFieldDisabled"
-              :maxlength="limits.notificationMessageLength"
-            ></textarea>
-
-            <SimpleButton
-              :disabled="isSubmitDisabled"
-              @click="onCreateNotificationClick"
-            >
-              Create notification
-            </SimpleButton>
-          </fieldset>
-        </section>
-      </BaseCard>
-
-      <StreamOnlineDestinations :notification-id="notification.id" />
-
-      <SimpleButton
-        variant="secondary"
-        :disabled="isDeletingNotification"
-        @click="onDeleteNotificationClick"
-      >
-        Delete notification
-      </SimpleButton>
-    </div>
-
-    <div v-else-if="hasNoNotification" ref="recoveryTarget" tabindex="-1">
-      <StreamOnlineEmptyState />
-    </div>
-  </PageBase>
+      <template #delivery>
+        <AnnouncementDelivery
+          v-if="destination"
+          :destination="destination"
+          :twitch-status="notification?.twitchStatus"
+          @updated="refresh"
+        />
+      </template>
+    </TelegramDraftEditor>
+  </div>
 </template>
 
 <script setup lang="ts">
-  import { limits } from '~~/constants'
-  import { getNotificationByType } from '~/composables/queries/notifications'
-  import { useDeleteNotification } from '~/composables/mutations/notifications'
-  import { useCreateTelegramNotification } from '~/composables/mutations/notification/destinations'
-  import PageBase from '~/components/PageBase.vue'
-  import LoadingState from '~/components/pages/notifications/stream-online/LoadingState.vue'
-  import SimpleButton from '~/components/SimpleButton.vue'
-  import StreamOnlineDestinations from '~/components/pages/notifications/stream-online/StreamOnlineDestinations.vue'
-  import TelegramChannels from '~/components/pages/notifications/stream-online/TelegramChannels.vue'
-  import BaseCard from '~/components/BaseCard.vue'
-  import StreamOnlineEmptyState from '~/components/pages/notifications/stream-online/StreamOnlineEmptyState.vue'
-  import { computed, ref, useTemplateRef } from 'vue'
-  import { useQuery } from '@tanstack/vue-query'
-  import { useQueryFeedback } from '~/composables/use-query-feedback'
-  import QueryErrorState from '~/components/QueryErrorState.vue'
+  import { NuxtLink } from '#components'
+  import { definePageMeta, useHead } from '#imports'
+  import { useInitNotifications } from '~/composables/mutations/notifications'
+  import { useStreamOnlineNotification } from '~/composables/use-stream-online-notification'
+  import ActionControl from '~/components/ui/ActionControl.vue'
+  import TelegramDraftEditor from '~/components/pages/notifications/stream-online/TelegramDraftEditor.vue'
+  import AnnouncementDelivery from '~/components/pages/notifications/stream-online/AnnouncementDelivery.vue'
+  import { computed, ref, watch } from 'vue'
+  import { useUserStore } from '~/stores/user'
 
-  const defaultMessage = 'ЗАЙДИТЕ НА СТРИМ ПОЖАЛУЙСТА Я ПОДРУБИЛСЯ!'
-  const { deleteNotification, isPending: isDeletingNotification } = useDeleteNotification()
-  const { createNotification, isPending: isCreatingNotification } = useCreateTelegramNotification()
-  const selectedChannel = ref<number | null>(null)
-  const notificationMessage = ref('')
-  const recoveryTarget = useTemplateRef('recoveryTarget')
-  const isMessageFieldDisabled = computed(() => selectedChannel.value === null)
-
-  const isSubmitDisabled = computed(
-    () =>
-      isMessageFieldDisabled.value ||
-      isCreatingNotification.value
-  )
-
-  const queryOptions = getNotificationByType('stream.online')
-  const { data: notification, error, isPending, isFetching, refetch } = useQuery(queryOptions)
-
-  const { hasError } = useQueryFeedback({
-    error,
-    isFetching,
-    queryKey: queryOptions.queryKey
+  definePageMeta({
+    layout: 'paper',
+    paperContent: true
   })
 
-  const isInitialLoading = computed(() => isPending.value && !hasError.value)
-  const hasLoadedNotification = computed(() => notification.value !== undefined)
-  const hasNoNotification = computed(() => notification.value === null)
+  useHead({ title: 'Stream online notifications | Pepega' })
 
-  function restoreQueryFocus() {
-    recoveryTarget.value?.focus()
+  const user = useUserStore()
+  const { mutateAsync: initNotifications } = useInitNotifications()
+
+  const {
+    notification, destination, channelTitle, isActive, isLoaded, error, isFetching, isUpdating, updateDestination, refresh
+  } = useStreamOnlineNotification()
+
+  const showEditor = ref(false)
+  const ruleLoaded = computed(() => isLoaded.value && !error.value)
+  const isInitialLoading = computed(() => !showEditor.value && !ruleLoaded.value)
+
+  watch(ruleLoaded, (loaded) => {
+    if (loaded) {
+      showEditor.value = true
+    }
+  }, { immediate: true })
+
+  async function initialise() {
+    const rule = notification.value ?? await initNotifications('stream.online')
+
+    return rule.id
   }
 
-  function onDeleteNotificationClick() {
-    deleteNotification('stream.online')
-  }
+  function linkedDestination() {
+    const notificationId = notification.value?.id
+    const destinationId = destination.value?.id
 
-  function onCreateNotificationClick() {
-    const currentNotification = notification.value
-
-    if (selectedChannel.value === null || currentNotification === undefined || currentNotification === null) {
-      console.warn('Cannot create notification: missing required fields')
-
-      return
+    if (!notificationId || !destinationId) {
+      throw new Error('Missing notification destination')
     }
 
-    const message = notificationMessage.value || defaultMessage
+    return {
+      notificationId,
+      destinationId
+    }
+  }
 
-    createNotification({
-      message,
-      notificationId: currentNotification.id,
-      telegramChannelId: selectedChannel.value
+  async function saveLinkedMessage(message: string) {
+    const target = linkedDestination()
+
+    await updateDestination({
+      ...target,
+      message
     })
   }
+
+  async function toggleLinkedRule(isActive: boolean) {
+    const target = linkedDestination()
+
+    await updateDestination({
+      ...target,
+      isActive
+    })
+  }
+
 </script>
 
 <style module>
-  .cards {
+  .component {
     display: grid;
-    gap: var(--spacing-16);
-    align-items: start;
+    gap: var(--ui-spacing-xl);
+    justify-items: start;
+    min-width: 0;
+    width: 100%;
 
-    @container (width > 768px) {
-      grid-template-columns: 1fr 1fr;
+    > section {
+      width: 100%;
     }
   }
 
-  .card {
+  .heading {
     display: grid;
-    row-gap: var(--spacing-20);
+    gap: var(--ui-spacing-sm);
+
+    h1 {
+      margin: 0;
+      font: 800 var(--ui-font-size-title)/1.15 var(--ui-font-display);
+    }
+
+    p {
+      margin: 0;
+      color: var(--ui-color-muted);
+    }
   }
 
-  .formSection {
+  .back {
+    color: var(--ui-color-muted);
+    font-size: var(--ui-font-size-small);
+    font-weight: 700;
+  }
+
+  .feedback {
     display: grid;
-    gap: var(--spacing-16);
-  }
-
-  .fieldset {
-    border-radius: var(--border-radius-16);
-    padding: var(--spacing-16);
-  }
-
-  .message {
-    width: 100%;
-    height: 100px;
-    resize: none;
-    padding: var(--spacing-8);
-    border-radius: var(--border-radius-12);
+    justify-items: start;
+    gap: var(--ui-spacing-sm);
+    color: var(--ui-color-danger);
   }
 </style>

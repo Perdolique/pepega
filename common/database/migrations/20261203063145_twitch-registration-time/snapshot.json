@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "68f153bb-618e-4ff0-bbb5-c2d6c6d1dd17",
+  "prevIds": [
+    "3a052470-25cb-4423-bcc1-50841596ced0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "webhooks",
+        "registrationStartedAt"
+      ],
+      "writes": [
+        "s|col|public.webhooks.registrationStartedAt",
+        "n|col|public.webhooks.registrationStartedAt",
+        "e|col|public.webhooks.registrationStartedAt"
+      ],
+      "reads": [
+        "n|tbl|public.webhooks",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "webhooks",
+        "name": "registrationStartedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

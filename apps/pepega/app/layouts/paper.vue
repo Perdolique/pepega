@@ -8,14 +8,16 @@
       :href="mainAnchor"
     >Skip to content</a>
 
-    <header :class="$style.header">
-      <span :class="$style.brand">Pepega</span>
+    <header :class="$style.header" :data-content="route.meta.paperContent === true">
+      <NuxtLink v-if="route.meta.paperContent" to="/dashboard" :class="$style.brand">Pepega</NuxtLink>
+      <span v-else :class="$style.brand">Pepega</span>
       <ThemeSelect />
     </header>
 
     <main
       :id="mainId"
       :class="$style.main"
+      :data-content="route.meta.paperContent === true"
       tabindex="-1"
     >
       <slot />
@@ -24,9 +26,12 @@
 </template>
 
 <script setup lang="ts">
+  import { NuxtLink } from '#components'
   import ThemeSelect from '~/components/ui/ThemeSelect.vue'
+  import { useRoute } from '#imports'
   import { useId } from 'vue'
 
+  const route = useRoute()
   const mainId = useId()
   const mainAnchor = `#${mainId}`
 </script>
@@ -72,11 +77,18 @@
   }
 
   .brand {
+    color: inherit;
     font-family: var(--ui-font-display);
     font-size: var(--ui-font-size-title);
     font-weight: 800;
     line-height: 1.15;
     letter-spacing: -0.01em;
+    text-decoration: none;
+
+    &:focus-visible {
+      outline: var(--ui-focus-outline);
+      outline-offset: 3px;
+    }
   }
 
   .main {
@@ -88,6 +100,11 @@
     max-inline-size: var(--ui-page-max);
     margin-inline: auto;
     padding: var(--ui-spacing-2xl) var(--ui-spacing-xl) var(--ui-spacing-4xl);
+
+    &[data-content="true"] {
+      place-items: start stretch;
+      align-content: start;
+    }
 
     &:focus-visible {
       outline: var(--ui-focus-outline);
@@ -117,6 +134,10 @@
     .header {
       flex-wrap: wrap;
       padding: var(--ui-spacing-xl) var(--ui-spacing-lg);
+
+      &[data-content="true"] {
+        column-gap: var(--ui-spacing-sm);
+      }
     }
 
     .main {

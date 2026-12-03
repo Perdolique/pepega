@@ -4,9 +4,10 @@ import { notificationKeys } from '~/composables/keys/notifications'
 import { $fetch, FetchError } from 'ofetch'
 
 export function getNotificationByType(eventType: NotificationEventType) {
-  return queryOptions({
+  return queryOptions<NotificationModel | null, Error, NotificationModel | null, ReturnType<typeof notificationKeys.byEventType>>({
     queryKey: notificationKeys.byEventType(eventType),
     enabled: import.meta.client,
+    refetchInterval: (query) => query.state.data?.twitchStatus === 'pending' ? 5_000 : false,
 
     async queryFn({ signal }): Promise<NotificationModel | null> {
       try {

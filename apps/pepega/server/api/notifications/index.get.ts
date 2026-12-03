@@ -5,6 +5,7 @@ import { notificationEventTypeSchema } from '~~/server/utils/validation'
 import type { NotificationModel } from '~~/shared/models/notifications'
 import { tables } from '~~/server/utils/database'
 import { createError, defineEventHandler, getValidatedQuery } from 'nuxt/server'
+import { streamSubscriptionStatus } from '~~/server/utils/twitch/event-sub/ensure-stream-online'
 
 const routeParamsSchema = v.object({
   type: notificationEventTypeSchema
@@ -19,13 +20,22 @@ export default defineEventHandler(async (
   const [notification] = await db
     .select({
       id: tables.notifications.id,
-      isActive: tables.notifications.isActive
+      isActive: tables.notifications.isActive,
+      displayName: tables.streamers.displayName,
+      login: tables.streamers.login,
+      broadcasterId: tables.streamers.broadcasterId,
+      subscriptionStatus: tables.webhooks.status,
+      registrationStartedAt: tables.webhooks.registrationStartedAt
     })
     .from(tables.notifications)
     .innerJoin(
       tables.streamers,
       eq(tables.streamers.id, tables.notifications.streamerId)
     )
+    .leftJoin(tables.webhooks, and(
+      eq(tables.webhooks.streamerId, tables.streamers.id),
+      eq(tables.webhooks.type, 'stream.online')
+    ))
     .where(
       and(
         eq(tables.notifications.eventType, type),
@@ -43,6 +53,8 @@ export default defineEventHandler(async (
 
   return {
     id: notification.id,
-    isActive: notification.isActive
+    isActive: notification.isActive,
+    twitchChannel: notification.displayName || notification.login || notification.broadcasterId,
+    twitchStatus: streamSubscriptionStatus(notification.subscriptionStatus, notification.registrationStartedAt)
   }
 })

@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { StreamOnlineNotification } from '@pepega/twitch/models/event-sub'
 import { encrypt } from '@pepega/utils/crypto'
 import worker from '../app'
-import { sendTelegramNotification } from '../utils/telegram'
+import { recordStreamAnnouncement } from '@pepega/database/announcement-deliveries'
+import { processAnnouncementDeliveries } from '../announcement-delivery'
 
 const database = vi.hoisted(() => {
   const selectWhere = vi.fn<() => Promise<unknown[]>>()
@@ -22,7 +23,7 @@ const database = vi.hoisted(() => {
     from: vi.fn(() => ({ innerJoin: vi.fn(() => firstJoin) }))
   }))
 
-  const updateWhere = vi.fn(async () => [])
+  const updateWhere = vi.fn(() => ({ returning: vi.fn(async () => [{ id: 1 }]) }))
   const updateSet = vi.fn(() => ({ where: updateWhere }))
   const update = vi.fn(() => ({ set: updateSet }))
 
@@ -43,8 +44,17 @@ vi.mock(import('@pepega/database/connection'), async (importOriginal) => {
   }
 })
 
-vi.mock(import('../utils/telegram'), () => ({
-  sendTelegramNotification: vi.fn<typeof sendTelegramNotification>().mockResolvedValue(undefined)
+vi.mock(import('@pepega/database/announcement-deliveries'), async (importOriginal) => {
+  const original = await importOriginal()
+
+  return {
+    ...original,
+    recordStreamAnnouncement: vi.fn<typeof recordStreamAnnouncement>()
+  }
+})
+
+vi.mock(import('../announcement-delivery'), () => ({
+  processAnnouncementDeliveries: vi.fn<typeof processAnnouncementDeliveries>().mockResolvedValue(undefined)
 }))
 
 vi.mock(import('@pepega/database/telegram-attempts'), () => ({
@@ -58,19 +68,13 @@ const messageId = 'message-123'
 const messageTimestamp = '2026-10-04T12:00:00Z'
 
 const env = {
-  TWITCH_APP_SECRET: 'test-app-secret',
-  TWITCH_CLIENT_ID: 'test-client-id',
   DATABASE_URL: 'postgres://test:test@localhost/test',
   LOCAL_DATABASE: '',
   ENCRYPTION_KEY: encryptionKey,
-  PEPEGA_DEBUG: '',
   TELEGRAM_BOT_TOKEN: 'test-bot-token',
   TELEGRAM_BOT_NAME: '@pepega_app_test_bot',
-  TELEGRAM_WEBHOOK_SECRET: 'test-telegram-webhook-secret',
-
-  get KV(): KVNamespace {
-    throw new Error('Unexpected KV access in webhook test')
-  }
+  PEPEGA_APP_ORIGIN: 'https://pepega-staging.perdolique.workers.dev',
+  TELEGRAM_WEBHOOK_SECRET: 'test-telegram-webhook-secret'
 } satisfies Env
 
 function makeContext() {
@@ -167,6 +171,7 @@ describe('twitch webhook worker HTTP contract', () => {
 
       subscription: {
         id: notification.subscription.id,
+        type: 'stream.online',
         condition: notification.subscription.condition
       }
     }, null, 2)
@@ -174,7 +179,8 @@ describe('twitch webhook worker HTTP contract', () => {
     const secretHash = await encrypt(webhookSecret, encryptionKey)
 
     database.selectWhere.mockResolvedValueOnce([{
-      id: 'webhook-123',
+      id: 1,
+      status: 'pending',
       secretHash
     }])
 
@@ -191,7 +197,12 @@ describe('twitch webhook worker HTTP contract', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toBe('text/plain')
     expect(responseBytes).toStrictEqual(expectedBytes)
-    expect(database.updateSet).toHaveBeenCalledWith({ status: 'active' })
+
+    expect(database.updateSet).toHaveBeenCalledWith({
+      status: 'active',
+      subscriptionId: notification.subscription.id
+    })
+
     expect(context.waitUntil).not.toHaveBeenCalled()
   })
 
@@ -202,6 +213,7 @@ describe('twitch webhook worker HTTP contract', () => {
 
       subscription: {
         id: notification.subscription.id,
+        type: 'stream.online',
         condition: notification.subscription.condition
       }
     }, null, 2)
@@ -209,7 +221,8 @@ describe('twitch webhook worker HTTP contract', () => {
     const secretHash = await encrypt(webhookSecret, encryptionKey)
 
     database.selectWhere.mockResolvedValueOnce([{
-      id: 'webhook-123',
+      id: 1,
+      status: 'pending',
       secretHash
     }])
 
@@ -226,54 +239,68 @@ describe('twitch webhook worker HTTP contract', () => {
     expect(context.waitUntil).not.toHaveBeenCalled()
   })
 
-  it('acknowledges a notification with empty 204 and sends Telegram in waitUntil', async () => {
-    // Arrange
+  it('acknowledges only after the announcement is recorded and then schedules delivery', async () => {
     const body = JSON.stringify(notification)
     const secretHash = await encrypt(webhookSecret, encryptionKey)
-    const controller = new AbortController()
+    const release = new AbortController()
 
-    onTestFinished(() => controller.abort())
+    const write = once(release.signal, 'abort').then((events) => {
+      assert.equal(events.length, 1)
+    })
 
-    const webhookQuery = once(controller.signal, 'abort').then(() => [{
-      streamerId: 'streamer-123',
-      secretHash
+    onTestFinished(() => release.abort())
+
+    database.selectWhere.mockResolvedValueOnce([{
+      id: 1,
+      streamerId: 2,
+      secretHash,
+      status: 'active'
     }])
 
-    database.selectWhere
-      .mockReturnValueOnce(webhookQuery)
-      .mockResolvedValueOnce([{
-        config: { type: 'telegram' },
-        message: 'Streamer is online',
-        telegramChatId: 'streamer_channel'
-      }])
+    vi.mocked(recordStreamAnnouncement).mockReturnValueOnce(write)
 
+    const context = makeContext()
     const request = makeRequest('notification', body)
+    let acknowledged = false
 
-    // Act
-    const { response, context } = await fetchWorker(request)
-    const responseBody = await response.text()
+    const responsePromise = fetchWorker(request, context).then((result) => {
+      acknowledged = true
 
-    // Assert the acknowledgment arrives while the database query is still pending.
-    expect(response.status).toBe(204)
-    expect(responseBody).toBe('')
-    expect(sendTelegramNotification).not.toHaveBeenCalled()
-    expect(context.waitUntil).toHaveBeenCalledTimes(1)
-
-    const task = context.waitUntil.mock.calls[0]?.[0]
-
-    expect(task).toBeInstanceOf(Promise)
-
-    controller.abort()
-
-    await task
-
-    // Assert
-    expect(sendTelegramNotification).toHaveBeenCalledExactlyOnceWith({
-      debug: false,
-      chatId: 'streamer_channel',
-      message: 'Streamer is online',
-      botToken: env.TELEGRAM_BOT_TOKEN
+      return result.response
     })
+
+    await expect.poll(() => vi.mocked(recordStreamAnnouncement).mock.calls.length).toBe(1)
+
+    expect(acknowledged).toBe(false)
+    expect(context.waitUntil).not.toHaveBeenCalled()
+    expect(recordStreamAnnouncement).toHaveBeenCalledWith(database, 2, notification.event.id)
+
+    release.abort()
+
+    const response = await responsePromise
+
+    expect(response.status).toBe(204)
+    await expect(response.text()).resolves.toBe('')
+    expect(processAnnouncementDeliveries).toHaveBeenCalledWith(env, 2)
+  })
+
+  it('leaves Twitch free to retry if the announcement could not be recorded', async () => {
+    const body = JSON.stringify(notification)
+    const secretHash = await encrypt(webhookSecret, encryptionKey)
+
+    database.selectWhere.mockResolvedValueOnce([{
+      id: 1,
+      streamerId: 2,
+      secretHash,
+      status: 'active'
+    }])
+
+    vi.mocked(recordStreamAnnouncement).mockRejectedValueOnce(new Error('Database unavailable'))
+
+    const { response, context } = await fetchWorker(makeRequest('notification', body))
+
+    expect(response.status).toBe(500)
+    expect(context.waitUntil).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -311,7 +338,7 @@ describe('the Telegram channel picker', () => {
   const updateId = 123
 
   const attempt = {
-    draftId: 'draft-id',
+    draftId: '6a450da6-2a0a-4fb6-93b0-e863c3a26dc6',
     attemptId: 'attempt-id',
     pickerMessageId: 31,
     lastSentUpdateId: null,
@@ -413,14 +440,15 @@ describe('the Telegram channel picker', () => {
       can_post_messages: true
     }
 
-    const namedChannel: unknown = expect.stringContaining('Streamer on Twitch')
+    const text = `Choose a Telegram channel for Streamer on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.\n\nReturn to draft: ${env.PEPEGA_APP_ORIGIN}/telegram/return?draftId=${attempt.draftId}`
     const sendMessageUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`
 
     expect(url).toBe(sendMessageUrl)
 
     expect(body).toStrictEqual({
       chat_id: senderId,
-      text: namedChannel,
+      text,
+      link_preview_options: { is_disabled: true },
 
       reply_markup: {
         keyboard: [

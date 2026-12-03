@@ -1,16 +1,29 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 import { promisify } from 'node:util'
 import { neonConfig } from '@neondatabase/serverless'
 import { createApp, createRouter, toNodeListener } from '@nuxt/nitro-server/h3'
 import { claimTelegramAttempt, markTelegramUpdateSent } from '@pepega/database/telegram-attempts'
-import { eq, inArray, sql } from 'drizzle-orm'
+
+import {
+  claimDueAnnouncements,
+  recordStreamAnnouncement,
+  retryOwnedAnnouncement
+} from '@pepega/database/announcement-deliveries'
+
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { defineEventHandler, getRouterParam } from 'nuxt/server'
 import * as v from 'valibot'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { toTestHandler } from '~~/test-utils/portable-handler'
+import readDestinationsHandler from '../../api/notifications/destinations.get'
+import confirmDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/confirm.post'
+import updateDestinationHandler from '../../api/notifications/destinations.patch'
+import initialiseNotificationHandler from '../../api/notifications/index.post'
+import connectTwitchHandler from '../../api/notifications/subscription.post'
+import { subscribeWebhook } from '../../utils/twitch/event-sub/stream-online'
 import cancelDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/cancel.post'
 import readDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/index.get'
 import startDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/index.put'
@@ -24,6 +37,14 @@ import { clearExpiredTelegramSenders } from '../../utils/telegram-drafts'
 const { botName } = vi.hoisted(() => ({ botName: '@pepega_app_test_bot' }))
 const encryptionKey = 'telegram-draft-integration-encryption-key'
 const fiveMinutes = 300_000
+
+// The standalone harness has no Nitro storage for Twitch credentials.
+vi.mock(import('../../utils/twitch/auth'), () => ({
+  getStoredToken: vi.fn().mockResolvedValue('fixture-twitch-token'),
+  obtainTwitchAppToken: vi.fn()
+}))
+
+vi.mock(import('../../utils/twitch/event-sub/stream-online'), () => ({ subscribeWebhook: vi.fn() }))
 
 interface WebhookWorker {
   fetch: (request: Request, env: Record<string, string>, context: object) => Promise<Response>;
@@ -88,12 +109,15 @@ describe('the Telegram draft API with PostgreSQL', () => {
   }
 
   const message = 'We are live with a new announcement'
+  const pausedMessage = 'A saved announcement on pause'
   const originalNeonEndpoint = neonConfig.fetchEndpoint
   let baseUrl: URL
   let server: Server | undefined
   let db: ReturnType<typeof createDatabase>
   let cleanup: (() => Promise<void>) | undefined
   let notificationId: number
+  let ownerStreamerId: number
+  let databaseUrl: string
   let otherNotificationId: number
   let activeDelivery: Awaited<ReturnType<typeof readActiveDelivery>>
   let ownerCookie: string
@@ -115,14 +139,14 @@ describe('the Telegram draft API with PostgreSQL', () => {
     return cookie
   }
 
-  function requestDraft(draftId: string, route: '' | '/cancel' | '/restart', init?: RequestInit) {
+  function requestDraft(draftId: string, route: '' | '/cancel' | '/restart' | '/confirm', init?: RequestInit) {
     const path = `/api/notifications/drafts/${draftId}/telegram${route}`
     const url = new URL(path, baseUrl)
 
     return fetch(url, init)
   }
 
-  function requestWithBody(cookie: string, body: object, method: 'PUT' | 'POST' = 'PUT'): RequestInit {
+  function requestWithBody(cookie: string, body: object, method: 'PUT' | 'POST' | 'PATCH' = 'PUT'): RequestInit {
     const json = JSON.stringify(body)
 
     return {
@@ -163,8 +187,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
       with: {
         notification: true,
-        provider: true,
-        telegramChannel: true
+        provider: true
       }
     })
 
@@ -195,12 +218,14 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
   beforeAll(async () => {
     // oxlint-disable-next-line node/no-process-env
-    const databaseUrl = process.env.PEPEGA_TELEGRAM_TEST_DATABASE_URL
+    const configuredDatabase = process.env.PEPEGA_TELEGRAM_TEST_DATABASE_URL
 
     // oxlint-disable-next-line node/no-process-env
     const neonEndpoint = process.env.PEPEGA_TELEGRAM_TEST_NEON_ENDPOINT
 
-    assert.ok(databaseUrl && neonEndpoint, 'Set PEPEGA_TELEGRAM_TEST_DATABASE_URL and PEPEGA_TELEGRAM_TEST_NEON_ENDPOINT')
+    assert.ok(configuredDatabase && neonEndpoint, 'Set PEPEGA_TELEGRAM_TEST_DATABASE_URL and PEPEGA_TELEGRAM_TEST_NEON_ENDPOINT')
+
+    databaseUrl = configuredDatabase
 
     const testDatabase = new URL(databaseUrl)
     const endpoint = new URL(neonEndpoint)
@@ -214,6 +239,9 @@ describe('the Telegram draft API with PostgreSQL', () => {
     vi.stubEnv('LOCAL_DATABASE', undefined)
     vi.stubEnv('SESSION_SECRET', 'telegram-draft-integration-session-secret')
     vi.stubEnv('ENCRYPTION_KEY', encryptionKey)
+    vi.stubEnv('OAUTH_TWITCH_CLIENT_ID', 'fixture-client-id')
+    vi.stubEnv('WEBHOOK_BASE_URL', 'https://webhooks.example.test')
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-bot-token')
 
     neonConfig.fetchEndpoint = neonEndpoint
     db = createDatabase()
@@ -265,7 +293,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
       },
       {
         streamerId: otherStreamer.id,
-        eventType: 'stream.online'
+        eventType: 'stream.online',
+        isActive: false
       }
     ]).returning({
       id: tables.notifications.id,
@@ -277,6 +306,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
     assert.ok(notification && otherNotification, 'Both fixture announcements should exist')
 
+    ownerStreamerId = ownerStreamer.id
     notificationId = notification.id
     otherNotificationId = otherNotification.id
 
@@ -288,21 +318,22 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
     assert.ok(provider, 'Apply the repository database migrations before running the integration suite')
 
-    const [channel] = await db.insert(tables.telegramChannels).values({
-      userId: ownerId,
-      chatId: `@fixture_${ownerId}`,
-      isVerified: true
-    }).returning({ id: tables.telegramChannels.id })
-
-    assert.ok(channel, 'The active Telegram channel should exist')
-
     await db.insert(tables.notificationDestinations).values({
       notificationId,
       providerId: provider.id,
-      telegramChannelId: channel.id,
+      telegramChatId: -1_002_500_000_001,
+      telegramChannelTitle: 'Fixture notifications',
       config: { type: 'telegram' },
       message: 'Existing live announcement',
       isActive: true
+    })
+
+    await db.insert(tables.notificationDestinations).values({
+      notificationId: otherNotificationId,
+      providerId: provider.id,
+      config: { type: 'telegram' },
+      message: pausedMessage,
+      isActive: false
     })
 
     activeDelivery = await readActiveDelivery()
@@ -313,7 +344,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
     assert.ok(active?.isActive, 'The fixture destination should be active')
     assert.ok(active.notification?.isActive, 'The fixture announcement should be active')
     assert.equal(active.provider?.type, 'telegram')
-    assert.ok(active.telegramChannel?.isVerified, 'The fixture Telegram channel should be verified')
+    assert.equal(active.telegramChatId, -1_002_500_000_001)
 
     const app = createApp()
 
@@ -327,6 +358,11 @@ describe('the Telegram draft API with PostgreSQL', () => {
     routes.put(route, toTestHandler(startDraftHandler))
     routes.post(`${route}/cancel`, toTestHandler(cancelDraftHandler))
     routes.post(`${route}/restart`, toTestHandler(restartDraftHandler))
+    routes.post(`${route}/confirm`, toTestHandler(confirmDraftHandler))
+    routes.get('/api/notifications/destinations', toTestHandler(readDestinationsHandler))
+    routes.patch('/api/notifications/destinations', toTestHandler(updateDestinationHandler))
+    routes.post('/api/notifications', toTestHandler(initialiseNotificationHandler))
+    routes.post('/api/notifications/subscription', toTestHandler(connectTwitchHandler))
 
     routes.post('/test-session/:userId', toTestHandler(defineEventHandler(async (event) => {
       const userId = getRouterParam(event, 'userId')
@@ -378,6 +414,23 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
       vi.unstubAllEnvs()
     }
+  })
+
+  it('returns the saved message and pause after the destination is disconnected', async () => {
+    const url = new URL(`/api/notifications/destinations?notificationId=${otherNotificationId}`, baseUrl)
+    const ownerRead = await fetch(url, { headers: { cookie: otherCookie } })
+    const otherRead = await fetch(url, { headers: { cookie: ownerCookie } })
+
+    expect(ownerRead.status).toBe(200)
+
+    await expect(ownerRead.json()).resolves.toMatchObject([{
+      message: pausedMessage,
+      isActive: false,
+      connection: null
+    }])
+
+    expect(otherRead.status).toBe(200)
+    await expect(otherRead.json()).resolves.toStrictEqual([])
   })
 
   it('only lets the owner read or mutate a draft and start one for their notification', async () => {
@@ -791,6 +844,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const env = {
       DATABASE_URL: databaseUrl,
       TELEGRAM_BOT_NAME: botName,
+      PEPEGA_APP_ORIGIN: 'https://pepega-staging.perdolique.workers.dev',
       TELEGRAM_BOT_TOKEN: 'test-bot-token',
       TELEGRAM_WEBHOOK_SECRET: webhookSecret
     }
@@ -1109,6 +1163,633 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
     expect(initial.message).toBe(originalText)
     expect(recovered).toStrictEqual(initial)
+  })
+
+  it('verifies a private picker result and confirms its signed numeric address once without resuming a paused rule',
+    { timeout: 25_000 }, async () => {
+    const draftId = randomUUID()
+    const chatId = -1_002_500_000_045
+    const senderId = 2_500_000_007
+    const botId = 2_600_000_008
+    const requestId = 601
+    const title = 'Private stream room'
+    const webhookSecret = 'picker-confirmation-test-secret'
+
+    const start = requestWithBody(otherCookie, {
+      notificationId: otherNotificationId,
+      message
+    })
+
+    const draft = await readSuccess(await requestDraft(draftId, '', start))
+    const { token } = parseStartLink(draft.startUrl)
+
+    await claimTelegramAttempt(db, {
+      token,
+      botName,
+      senderId: String(senderId),
+      messageId: requestId
+    })
+
+    const { default: worker } = await vi.importActual<{ default: WebhookWorker }>(
+      '../../../../../workers/twitch-webhooks/src/app.ts'
+    )
+
+    const env = {
+      DATABASE_URL: databaseUrl,
+      TELEGRAM_BOT_NAME: botName,
+      TELEGRAM_BOT_TOKEN: 'test-bot-token',
+      TELEGRAM_WEBHOOK_SECRET: webhookSecret,
+      PEPEGA_APP_ORIGIN: 'https://pepega.example.test'
+    }
+
+    const originalFetch = globalThis.fetch
+    let hasRights = true
+    let checked = 0
+
+    const mocked = vi.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
+      const url = new URL(resource instanceof Request ? resource.url : String(resource))
+
+      if (url.hostname !== 'api.telegram.org') {
+        return originalFetch(resource, init)
+      }
+
+      assert.ok(typeof init?.body === 'string')
+
+      const data: unknown = JSON.parse(init.body)
+      const endpoint = url.pathname.split('/').at(-1)
+
+      if (endpoint === 'getMe') {
+        checked++
+
+        return Response.json({
+          ok: true,
+
+          result: {
+            id: botId,
+            is_bot: true,
+            username: botName.slice(1)
+          }
+        })
+      }
+
+      if (endpoint === 'getChat') {
+        assert.deepEqual(data, { chat_id: chatId })
+
+        return Response.json({
+          ok: true,
+
+          result: {
+            id: chatId,
+            type: 'channel',
+            title
+          }
+        })
+      }
+
+      if (endpoint === 'getChatMember') {
+        const payload = v.parse(v.object({
+          chat_id: v.number(),
+          user_id: v.number()
+        }), data)
+
+        assert.equal(payload.chat_id, chatId)
+
+        const result = payload.user_id === botId
+          ? {
+            status: 'administrator',
+            can_post_messages: hasRights
+          }
+          : {
+            status: 'administrator',
+            can_post_messages: true,
+            can_promote_members: false
+          }
+
+        return Response.json({
+          ok: true,
+          result
+        })
+      }
+
+      assert.equal(endpoint, 'sendMessage')
+
+      return Response.json({
+        ok: true,
+        result: { message_id: 90 }
+      })
+    })
+
+    function choose(id: number, actor = senderId) {
+      const request = new Request('https://webhooks.example.test/telegram/webhook', {
+        method: 'POST',
+
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': webhookSecret
+        },
+
+        body: JSON.stringify({
+          message: {
+            chat: {
+              type: 'private',
+              id: actor
+            },
+
+            from: {
+              id: actor,
+              is_bot: false
+            },
+
+            chat_shared: {
+              request_id: id,
+              chat_id: chatId,
+              title: 'Untrusted picker title'
+            }
+          }
+        })
+      })
+
+      return worker.fetch(request, env, {})
+    }
+
+    try {
+      await expect(choose(-requestId - 1)).resolves.toHaveProperty('status', 204)
+      await expect(choose(-requestId, senderId + 1)).resolves.toHaveProperty('status', 204)
+
+      expect(checked).toBe(0)
+
+      await expect(choose(-requestId)).resolves.toHaveProperty('status', 204)
+      await expect(choose(-requestId)).resolves.toHaveProperty('status', 204)
+
+      expect(checked).toBe(1)
+
+      const [saved] = await db.select({ candidate: tables.telegramConnectionDrafts.candidate })
+        .from(tables.telegramConnectionDrafts).where(eq(tables.telegramConnectionDrafts.id, draftId))
+
+      assert.ok(saved?.candidate)
+
+      expect(saved.candidate).toMatchObject({
+        chatId,
+        title,
+        username: null
+      })
+
+      const ids = {
+        attemptId: draft.attemptId,
+        candidateId: saved.candidate.id
+      }
+
+      await expect(requestDraft(draftId, '/confirm', requestWithBody(ownerCookie, ids, 'POST')))
+        .resolves.toHaveProperty('status', 404)
+
+      await expect(requestDraft(draftId, '/confirm', requestWithBody(otherCookie, {
+        ...ids,
+        candidateId: randomUUID()
+      }, 'POST')))
+        .resolves.toHaveProperty('status', 409)
+
+      const confirm = () => requestDraft(draftId, '/confirm', requestWithBody(otherCookie, ids, 'POST'))
+      const results = await Promise.all([confirm(), confirm()])
+
+      expect(results.map(({ status }) => status)).toStrictEqual([200, 200])
+
+      const destinations = await db.query.notificationDestinations.findMany({ where: { notificationId: otherNotificationId } })
+
+      expect(destinations).toHaveLength(1)
+
+      expect(destinations[0]).toMatchObject({
+        telegramChatId: chatId,
+        telegramChannelTitle: title,
+        message,
+        isActive: false
+      })
+
+      const nextId = randomUUID()
+      const next = await readSuccess(await requestDraft(nextId, '', start))
+      const nextToken = parseStartLink(next.startUrl).token
+
+      await claimTelegramAttempt(db, {
+        token: nextToken,
+        botName,
+        senderId: String(senderId),
+        messageId: requestId + 1
+      })
+
+      await expect(choose(-requestId - 1)).resolves.toHaveProperty('status', 204)
+
+      const [nextDraft] = await db.select({ candidate: tables.telegramConnectionDrafts.candidate })
+        .from(tables.telegramConnectionDrafts).where(eq(tables.telegramConnectionDrafts.id, nextId))
+
+      assert.ok(nextDraft?.candidate)
+
+      hasRights = false
+
+      const rejected = await requestDraft(nextId, '/confirm', requestWithBody(otherCookie, {
+        attemptId: next.attemptId,
+        candidateId: nextDraft.candidate.id
+      }, 'POST'))
+
+      expect(rejected.status).toBe(409)
+
+      await expect(db.query.notificationDestinations.findMany({ where: { notificationId: otherNotificationId } }))
+        .resolves.toStrictEqual(destinations)
+    } finally {
+      mocked.mockRestore()
+    }
+  })
+
+  it('creates one notification when two sessions prepare the same first Telegram handoff', async () => {
+    const newUserId = randomUUID()
+
+    userIds.push(newUserId)
+
+    await db.insert(tables.users).values({
+      id: newUserId,
+      isStreamer: true
+    })
+
+    await db.insert(tables.streamers).values({
+      userId: newUserId,
+      broadcasterId: '81354279'
+    })
+
+    const firstCookie = await login(newUserId)
+    const secondCookie = await login(newUserId)
+    const path = new URL('/api/notifications', baseUrl)
+    const body = { eventType: 'stream.online' }
+
+    const [first, second] = await Promise.all([
+      fetch(path, requestWithBody(firstCookie, body, 'POST')),
+      fetch(path, requestWithBody(secondCookie, body, 'POST'))
+    ])
+
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+
+    const rule = v.parse(v.object({
+      id: v.number(),
+      isActive: v.boolean()
+    }), await first.json())
+
+    await expect(second.json()).resolves.toStrictEqual(rule)
+
+    const readPath = new URL(`/api/notifications/destinations?notificationId=${rule.id}`, baseUrl)
+    const destinations = await fetch(readPath, { headers: { cookie: firstCookie } })
+
+    await expect(destinations.json()).resolves.toStrictEqual([])
+  })
+
+  it('pauses and resumes only the owned destination and keeps its channel when the message changes', async () => {
+    const [original] = activeDelivery
+
+    assert.ok(original, 'The fixture destination must exist')
+
+    const path = new URL('/api/notifications/destinations', baseUrl)
+
+    const input = {
+      notificationId,
+      destinationId: original.id
+    }
+
+    const updatedMessage = 'A different announcement for the same channel'
+
+    const foreign = await fetch(path, requestWithBody(otherCookie, {
+      ...input,
+      isActive: false
+    }, 'PATCH'))
+
+    expect(foreign.status).toBe(404)
+
+    await expectActiveDeliveryUnchanged()
+
+    try {
+      const paused = await fetch(path, requestWithBody(ownerCookie, {
+        ...input,
+        isActive: false
+      }, 'PATCH'))
+
+      expect(paused.status).toBe(204)
+
+      const [pausedDelivery] = await readActiveDelivery()
+
+      expect(pausedDelivery?.isActive).toBe(false)
+      expect(pausedDelivery?.notification?.isActive).toBe(false)
+      expect(pausedDelivery?.message).toBe(original.message)
+
+      const edited = await fetch(path, requestWithBody(ownerCookie, {
+        ...input,
+        message: updatedMessage
+      }, 'PATCH'))
+
+      expect(edited.status).toBe(204)
+
+      const [editedDelivery] = await readActiveDelivery()
+
+      expect(editedDelivery?.message).toBe(updatedMessage)
+      expect(editedDelivery?.isActive).toBe(false)
+      expect(editedDelivery?.notification?.isActive).toBe(false)
+
+      const resumed = await fetch(path, requestWithBody(ownerCookie, {
+        ...input,
+        isActive: true
+      }, 'PATCH'))
+
+      expect(resumed.status).toBe(204)
+
+      const [resumedDelivery] = await readActiveDelivery()
+
+      expect(resumedDelivery?.isActive).toBe(true)
+      expect(resumedDelivery?.notification?.isActive).toBe(true)
+      expect(resumedDelivery?.message).toBe(updatedMessage)
+      expect(resumedDelivery?.telegramChatId).toBe(original.telegramChatId)
+    } finally {
+      await db.update(tables.notifications).set({ isActive: true }).where(eq(tables.notifications.id, notificationId))
+
+      await db.update(tables.notificationDestinations)
+        .set({
+          isActive: true,
+          message: original.message
+        })
+        .where(eq(tables.notificationDestinations.id, original.id))
+    }
+  })
+
+  it('provisions EventSub once, accepts its early signed challenge and records a signed revocation',
+    { timeout: 25_000 }, async () => {
+    const subscriptionId = randomUUID()
+    const validationChallenge = 'fixture challenge'
+    const trigger = new URL('/api/notifications/subscription', baseUrl)
+    const registered = Promise.withResolvers<void>()
+    const secretReady = Promise.withResolvers<string>()
+
+    const workerEnv = {
+      DATABASE_URL: databaseUrl,
+      ENCRYPTION_KEY: encryptionKey
+    }
+
+    const { default: worker } = await vi.importActual<{ default: WebhookWorker }>(
+      '../../../../../workers/twitch-webhooks/src/app.ts'
+    )
+
+    const requestBody = {
+      id: subscriptionId,
+      type: 'stream.online' as const,
+      condition: { broadcaster_user_id: twitchChannel.broadcasterId }
+    }
+
+    const upstream = vi.mocked(subscribeWebhook).mockImplementationOnce(async (input) => {
+      assert.equal(input.broadcasterUserId, twitchChannel.broadcasterId)
+      assert.equal(input.callbackUrl, 'https://webhooks.example.test/online')
+      secretReady.resolve(input.secret)
+
+      await registered.promise
+
+      return {
+        data: {
+          data: [{
+            ...requestBody,
+            cost: 0,
+            created_at: new Date().toISOString(),
+            status: 'webhook_callback_verification_pending',
+            version: '1',
+
+            transport: {
+              method: 'webhook',
+              callback: input.callbackUrl
+            }
+          }],
+
+          total: 1,
+          total_cost: 0,
+          max_total_cost: 10
+        }
+      }
+    })
+
+    function connect() {
+      return fetch(trigger, {
+        method: 'POST',
+        headers: { cookie: ownerCookie }
+      })
+    }
+
+    function notify(type: string, secret: string, payload: object) {
+      const body = JSON.stringify(payload)
+      const id = randomUUID()
+      const timestamp = new Date().toISOString()
+      const signature = createHmac('sha256', secret).update(`${id}${timestamp}${body}`).digest('hex')
+
+      const request = new Request('https://webhooks.example.test/online', {
+        method: 'POST',
+
+        headers: {
+          'twitch-eventsub-message-type': type,
+          'twitch-eventsub-message-id': id,
+          'twitch-eventsub-message-timestamp': timestamp,
+          'twitch-eventsub-message-signature': `sha256=${signature}`
+        },
+
+        body
+      })
+
+      return worker.fetch(request, workerEnv, {})
+    }
+
+    const first = connect()
+
+    try {
+      const secret = await secretReady.promise
+      const concurrent = await connect()
+
+      expect(concurrent.status).toBe(200)
+      expect(upstream).toHaveBeenCalledTimes(1)
+
+      const challenge = await notify('webhook_callback_verification', secret, {
+        challenge: validationChallenge,
+        subscription: requestBody
+      })
+
+      expect(challenge.status).toBe(200)
+      await expect(challenge.text()).resolves.toBe(validationChallenge)
+
+      registered.resolve()
+
+      await expect(first).resolves.toHaveProperty('status', 200)
+
+      const lookup = {
+        streamerId: ownerStreamerId,
+        type: 'stream.online'
+      }
+
+      await expect(db.query.webhooks.findFirst({ where: lookup })).resolves.toMatchObject({
+        status: 'active',
+        subscriptionId
+      })
+
+      await expect(notify('revocation', 'bad-secret', { subscription: requestBody })).resolves.toHaveProperty('status', 403)
+
+      await expect(db.query.webhooks.findFirst({ where: lookup })).resolves.toMatchObject({
+        status: 'active',
+        subscriptionId
+      })
+
+      await expect(notify('revocation', secret, { subscription: requestBody })).resolves.toHaveProperty('status', 204)
+
+      await expect(db.query.webhooks.findFirst({ where: lookup })).resolves.toMatchObject({
+        status: 'revoked',
+        subscriptionId
+      })
+    } finally {
+      registered.resolve()
+
+      await first
+
+      upstream.mockReset()
+    }
+  })
+
+  it('deduplicates stream events, recovers safe retries and waits for review after an uncertain send',
+    { timeout: 25_000 }, async () => {
+    const chatId = -1_002_500_000_001
+    const { announcementDeliveries: deliveries } = tables
+    const rateLimited = 'stream-rate-limit'
+    const uncertain = 'stream-uncertain'
+    const interrupted = 'stream-interrupted'
+    const paused = 'stream-paused'
+
+    const { processAnnouncementDeliveries } = await vi.importActual<{
+      processAnnouncementDeliveries: (env: Record<string, string>, streamerId?: number) => Promise<void>;
+    }>('../../../../../workers/twitch-webhooks/src/announcement-delivery.ts')
+
+    const env = {
+      DATABASE_URL: databaseUrl,
+      TELEGRAM_BOT_TOKEN: 'test-bot-token'
+    }
+
+    const originalFetch = globalThis.fetch
+    const requests: number[] = []
+    const results = ['rate-limit', 'sent', 'lost-response', 'sent']
+
+    const mocked = vi.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
+      const url = new URL(resource instanceof Request ? resource.url : String(resource))
+
+      if (url.hostname !== 'api.telegram.org') {
+        return originalFetch(resource, init)
+      }
+
+      assert.ok(typeof init?.body === 'string')
+
+      const input: unknown = JSON.parse(init.body)
+      const { chat_id: sentTo } = v.parse(v.object({ chat_id: v.number() }), input)
+
+      requests.push(sentTo)
+
+      switch (results.shift() ?? 'unexpected') {
+        case 'rate-limit':
+          {
+          return Response.json({
+            ok: false,
+            error_code: 429,
+            parameters: { retry_after: 60 }
+          }, { status: 429 })
+        }
+        case 'lost-response': {
+          throw new TypeError('Telegram may already have accepted the send')
+        }
+        case 'sent':
+          {
+          return Response.json({
+            ok: true,
+            result: { message_id: 392 }
+          })
+        }
+        default: {
+          throw new Error('Unexpected send')
+        }
+      }
+    })
+
+    const read = async (id: string) => {
+      const [delivery] = await db.select().from(deliveries)
+        .where(and(eq(deliveries.streamerId, ownerStreamerId), eq(deliveries.streamId, id)))
+
+      assert.ok(delivery, 'Accepted stream was not recorded')
+
+      return delivery
+    }
+
+    try {
+      await Promise.all([
+        recordStreamAnnouncement(db, ownerStreamerId, rateLimited),
+        recordStreamAnnouncement(db, ownerStreamerId, rateLimited)
+      ])
+
+      await processAnnouncementDeliveries(env, ownerStreamerId)
+
+      const retrying = await read(rateLimited)
+
+      expect(retrying.status).toBe('pending')
+      expect(retrying.attempts).toBe(1)
+      expect(retrying.nextAttemptAt.getTime()).toBeGreaterThan(retrying.createdAt.getTime() + 55_000)
+
+      await processAnnouncementDeliveries(env, ownerStreamerId)
+
+      expect(requests).toStrictEqual([chatId])
+
+      await db.update(deliveries).set({ nextAttemptAt: sql`now() - interval '1 second'` }).where(eq(deliveries.id, retrying.id))
+      await processAnnouncementDeliveries(env)
+
+      const delivered = await read(rateLimited)
+
+      expect(delivered.status).toBe('sent')
+      expect(delivered.telegramMessageId).toBe(392)
+      expect(delivered.confirmedAt).toBeInstanceOf(Date)
+
+      await recordStreamAnnouncement(db, ownerStreamerId, uncertain)
+      await processAnnouncementDeliveries(env, ownerStreamerId)
+
+      const lost = await read(uncertain)
+
+      expect(lost.status).toBe('unknown')
+
+      await processAnnouncementDeliveries(env, ownerStreamerId)
+
+      expect(requests).toStrictEqual([chatId, chatId, chatId])
+      await expect(retryOwnedAnnouncement(db, otherId, lost.id)).resolves.toBeUndefined()
+      await expect(retryOwnedAnnouncement(db, ownerId, lost.id)).resolves.toStrictEqual({ id: lost.id })
+
+      await processAnnouncementDeliveries(env)
+
+      const retried = await read(uncertain)
+
+      expect(retried.status).toBe('sent')
+
+      await recordStreamAnnouncement(db, ownerStreamerId, interrupted)
+
+      const [claimed] = await claimDueAnnouncements(db, ownerStreamerId)
+
+      assert.ok(claimed)
+      await db.update(deliveries).set({ claimedAt: sql`now() - interval '5 minutes'` }).where(eq(deliveries.id, claimed.id))
+      await processAnnouncementDeliveries(env)
+
+      const recovered = await read(interrupted)
+
+      expect(recovered.status).toBe('unknown')
+
+      await db.update(tables.notifications).set({ isActive: false }).where(eq(tables.notifications.id, notificationId))
+      await recordStreamAnnouncement(db, ownerStreamerId, paused)
+      await db.update(tables.notifications).set({ isActive: true }).where(eq(tables.notifications.id, notificationId))
+      await recordStreamAnnouncement(db, ownerStreamerId, paused)
+      await processAnnouncementDeliveries(env, ownerStreamerId)
+
+      const skipped = await read(paused)
+
+      expect(skipped.status).toBe('skipped')
+      expect(requests).toStrictEqual([chatId, chatId, chatId, chatId])
+    } finally {
+      mocked.mockRestore()
+      await db.update(tables.notifications).set({ isActive: true }).where(eq(tables.notifications.id, notificationId))
+    }
   })
 
   it('recovers the text after a key change and starts a fresh attempt', async () => {

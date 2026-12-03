@@ -356,12 +356,6 @@ importers:
 
   common/telegram:
     dependencies:
-      '@pepega/utils':
-        specifier: workspace:*
-        version: link:../utils
-      ofetch:
-        specifier: 'catalog:'
-        version: 1.5.1
       valibot:
         specifier: 'catalog:'
         version: 1.5.0(typescript@6.0.3)

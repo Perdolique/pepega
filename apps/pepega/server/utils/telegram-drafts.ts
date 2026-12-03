@@ -1,12 +1,15 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { and, eq, gt, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
+import { and, eq, exists, gt, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
 import { createError, useRuntimeConfig } from 'nuxt/server'
 import { decrypt, encrypt } from '@pepega/utils/crypto'
 import { tables, type createDatabase } from './database'
 import * as v from 'valibot'
 import logger from './logger'
-import { getValidatedEncryptionKey } from './validation'
+import { getValidatedEncryptionKey, getValidatedTelegramBotToken } from './validation'
+import { telegramChannelId, verifyTelegramChannel } from '@pepega/telegram'
+import { defaultAnnouncementMessage } from '~~/constants'
 import type { TelegramAttemptStatus } from '@pepega/database/types'
+import type { TelegramDraft } from '#shared/models/telegram-drafts'
 
 type Database = ReturnType<typeof createDatabase>
 
@@ -61,7 +64,7 @@ async function newAttempt() {
   }
 }
 
-export async function readTelegramDraft(db: Database, userId: string, draftId: string) {
+export async function readTelegramDraft(db: Database, userId: string, draftId: string) : Promise<TelegramDraft> {
   // Expiry also applies before a verified candidate has been confirmed on the website.
   const effectiveStatus = sql<TelegramAttemptStatus>`case
     when ${inArray(drafts.status, liveStatuses)}
@@ -248,4 +251,148 @@ export async function clearExpiredTelegramSenders(db: Database) {
         lte(drafts.expiresAt, databaseNow)
       )
     )
+}
+
+interface ConfirmDraft {
+  userId: string;
+  draftId: string;
+  attemptId: string;
+  candidateId: string;
+  isActive: boolean;
+}
+
+export async function confirmTelegramDraft(db: Database, input: ConfirmDraft) {
+  const { userId, draftId, attemptId, candidateId, isActive } = input
+  const draft = await readTelegramDraft(db, userId, draftId)
+
+  if (draft.attemptId !== attemptId || draft.candidate?.id !== candidateId) {
+    throw createError({
+      status: 409,
+      statusText: 'Telegram selection has changed'
+    })
+  }
+
+  if (draft.status === 'confirmed') {
+    return draft
+  }
+
+  const selection = and(
+    ownedDraft(db, userId, draftId),
+    eq(drafts.attemptId, attemptId),
+    eq(drafts.status, 'awaiting_confirmation'),
+    sql`${drafts.candidate}->>'id' = ${candidateId}`,
+    gt(drafts.expiresAt, sql`clock_timestamp()`)
+  )
+
+  const [actor] = await db.select({
+    senderId: drafts.senderId,
+    botName: drafts.botName
+  })
+    .from(drafts)
+    .where(selection)
+
+  const senderId = Number(actor?.senderId)
+
+  if (!actor || !Number.isSafeInteger(senderId) || senderId < 1 || !v.is(telegramChannelId, draft.candidate.chatId)) {
+    throw createError({
+      status: 409,
+      statusText: 'Telegram selection has expired'
+    })
+  }
+
+  const message = draft.message || defaultAnnouncementMessage
+
+  if (message.includes('\u0000') || !message.isWellFormed()) {
+    throw createError({
+      status: 422,
+      statusText: 'Edit the draft to remove invalid characters'
+    })
+  }
+
+  const botToken = getValidatedTelegramBotToken()
+
+  const verified = await verifyTelegramChannel({
+    botToken,
+    botName: actor.botName,
+    chatId: draft.candidate.chatId,
+    senderId,
+    installation: false
+  })
+
+  if (verified.kind === 'unavailable') {
+    throw createError({
+      status: 503,
+      statusText: 'Telegram verification is not available'
+    })
+  }
+
+  if (verified.kind === 'denied') {
+    await db.update(drafts).set({ status: 'failed' }).where(selection)
+
+    throw createError({
+      status: 409,
+      statusText: 'Telegram posting rights were lost'
+    })
+  }
+
+  const { notificationDestinations: destinations, notificationProviders: providers } = tables
+
+  const provider = db.$with('telegramProvider').as(
+    db.select({ id: providers.id }).from(providers).where(eq(providers.type, 'telegram'))
+  )
+
+  const providerExists = db.select({ id: provider.id }).from(provider)
+
+  const claimed = db.$with('confirmedDraft').as(
+    db.update(drafts).set({
+      status: 'confirmed',
+
+      candidate: {
+        id: candidateId,
+        chatId: verified.chatId,
+        title: verified.title,
+        username: verified.username
+      }
+    })
+      .where(and(selection, exists(providerExists)))
+      .returning({ notificationId: drafts.notificationId })
+  )
+
+  // Upsert changes the address and text together. Existing pause flags are preserved.
+  await db.execute(sql`
+    with ${provider} as (${provider._.sql}), ${claimed} as (${claimed._.sql}),
+    enabled as (
+      update ${notifications}
+      set "isActive" = true
+      where "id" in (select "notificationId" from ${claimed})
+        and ${isActive}
+        and not exists (
+          select 1 from ${destinations}
+          where ${destinations.notificationId} = ${notifications.id}
+            and ${destinations.providerId} in (select "id" from ${provider})
+        )
+    )
+    insert into ${destinations}
+      ("notificationId", "providerId", "message", "config", "telegramChatId", "telegramChannelTitle", "telegramChannelUsername")
+    select "notificationId", ${provider.id}, ${message}, '{"type":"telegram"}'::jsonb,
+      ${verified.chatId}, ${verified.title}, ${verified.username}
+    from ${claimed} cross join ${provider}
+    on conflict ("notificationId", "providerId") do update
+    set "message" = excluded."message",
+      "telegramChatId" = excluded."telegramChatId",
+      "telegramChannelTitle" = excluded."telegramChannelTitle",
+      "telegramChannelUsername" = excluded."telegramChannelUsername",
+      "telegramAccessLost" = false
+  `)
+
+  const result = await readTelegramDraft(db, userId, draftId)
+
+  if (result.status !== 'confirmed' || result.attemptId !== attemptId || result.candidate?.id !== candidateId) {
+    throw createError({
+      status: 409,
+      statusText: 'Telegram selection changed before confirmation'
+    })
+  }
+
+  return result
 }

@@ -3,6 +3,9 @@
 Create one UUID per draft and keep it in the editor's return URL. The draft ID can be
 shared between devices. The API requires a Pepega session for the owner of the
 Twitch notification. Two drafts for the same notification have independent attempts.
+The bot links to `/telegram/return?draftId=…` on the website for its environment.
+That page opens the protected editor with the same ID. When sign-in is needed,
+the existing Twitch sign-in flow keeps the editor URL.
 
 ## Website API
 
@@ -44,7 +47,7 @@ A newly started draft has the following shape. The link contains an example valu
 
 | Status | Editor behaviour |
 | --- | --- |
-| `waiting` | Show the Telegram link. The desktop QR code uses the same URL. |
+| `waiting` | Show the “Open Telegram” link. |
 | `choosing` | The first private Telegram sender has claimed the attempt. The same sender can reopen the link until the deadline. |
 | `awaiting_confirmation` | Show the verified candidate's title and Twitch channel together and offer confirmation before expiry. |
 | `confirmed` | Show the confirmed pair. |
@@ -56,6 +59,13 @@ the database clock, so closing the editor cannot keep an attempt alive. If a
 key change prevents the server from restoring the link, the same response
 includes the text and attempt ID with `failed` and a null `startUrl`. Restart
 to get a new link.
+
+The announcement's saved message and pause come from
+`GET /api/notifications/destinations?notificationId=…`. A destination includes
+`message`, `isActive` and `connection`. The current username setup returns a
+`legacy` connection with `username`. A saved destination with no channel has
+`connection: null`. The confirmed destination contract for #400 uses
+`{ "type": "confirmed", "title": "Stream updates", "username": null }`.
 
 ## Bot claim and confirmation
 

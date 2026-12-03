@@ -2,17 +2,17 @@
   <section :class="$style.component">
     <h1 :class="$style.title">Sign in</h1>
 
-    <ActionLink
+    <ActionControl
       :to="loginUrl"
       icon-name="tabler:brand-twitch"
       variant="twitch"
       external
-    >Continue with Twitch</ActionLink>
+    >Continue with Twitch</ActionControl>
   </section>
 </template>
 
 <script setup lang="ts">
-  import ActionLink from '~/components/ui/ActionLink.vue'
+  import ActionControl from '~/components/ui/ActionControl.vue'
   import { getTwitchLoginUrl } from '~/utils/router'
   import { computed, onMounted, ref } from 'vue'
   import { definePageMeta, useHead, useRoute } from '#imports'

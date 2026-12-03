@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import type {
+  AnnouncementDeliveryStatus,
   NotificationDestinationConfig,
   NotificationProviderType,
   TelegramAttemptStatus,
@@ -209,6 +210,7 @@ export const webhooks = pgTable('webhooks', {
   // The subscription ID from Twitch registration
   // TODO: createdAt should be used to get only the latest subscription
   subscriptionId: varchar(),
+  registrationStartedAt: timestamp({ withTimezone: true }),
 
   createdAt:
     timestamp({
@@ -221,47 +223,6 @@ export const webhooks = pgTable('webhooks', {
   unique().on(table.streamerId, table.type),
   index().on(table.subscriptionId, table.type)
 ])
-
-/**
- * Telegram channels
- *
- * This table is used to store telegram channels
- */
-export const telegramChannels = pgTable('telegramChannels', {
-  id:
-    integer()
-    .primaryKey()
-    .generatedAlwaysAsIdentity({
-      startWith: 1
-    }),
-
-  userId:
-    uuid()
-    .notNull()
-    .references(() => users.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade'
-    }),
-
-  /** Example: @perdTV */
-  chatId:
-    varchar()
-    .notNull()
-    .unique(),
-
-  isVerified:
-    boolean()
-    .notNull()
-    .default(false),
-
-  createdAt:
-    timestamp({
-      withTimezone: true,
-      mode: 'string'
-    })
-    .notNull()
-    .defaultNow()
-})
 
 /**
  * Notification providers
@@ -437,13 +398,10 @@ export const notificationDestinations = pgTable('notificationDestinations', {
     .$type<NotificationDestinationConfig>()
     .notNull(),
 
-  /** This field ensures database-level data integrity constraints */
-  telegramChannelId:
-    integer()
-    .references(() => telegramChannels.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade'
-    }),
+  telegramChatId: bigint({ mode: 'number' }),
+  telegramChannelTitle: varchar(),
+  telegramChannelUsername: varchar(),
+  telegramAccessLost: boolean().notNull().default(false),
 
   isActive:
     boolean()
@@ -459,6 +417,28 @@ export const notificationDestinations = pgTable('notificationDestinations', {
     .defaultNow()
 }, (table) => [
   unique().on(table.notificationId, table.providerId)
+])
+
+// A streamer has one Telegram announcement per stream. Keep skipped events to deduplicate replays after reconnecting.
+export const announcementDeliveries = pgTable('announcementDeliveries', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  streamerId: integer().notNull().references(() => streamers.id, { onDelete: 'cascade' }),
+  destinationId: integer().references(() => notificationDestinations.id, { onDelete: 'set null' }),
+  streamId: varchar().notNull(),
+  telegramChatId: bigint({ mode: 'number' }),
+  message: text(),
+  status: varchar().$type<AnnouncementDeliveryStatus>().notNull(),
+  attempts: integer().notNull().default(0),
+  nextAttemptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  claimedAt: timestamp({ withTimezone: true }),
+  telegramMessageId: bigint({ mode: 'number' }),
+  confirmedAt: timestamp({ withTimezone: true })
+}, (table) => [
+  unique().on(table.streamerId, table.streamId),
+  index().on(table.streamerId, table.id),
+  index().on(table.nextAttemptAt).where(sql`${table.status} = 'pending'`),
+  index().on(table.claimedAt).where(sql`${table.status} = 'sending'`)
 ])
 
 /**
