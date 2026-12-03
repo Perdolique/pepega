@@ -11,6 +11,8 @@ import { defineEventHandler, getRouterParam } from 'nuxt/server'
 import * as v from 'valibot'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { toTestHandler } from '~~/test-utils/portable-handler'
+import readDestinationsHandler from '../../api/notifications/destinations.get'
+import createDestinationHandler from '../../api/notifications/destinations.post'
 import cancelDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/cancel.post'
 import readDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/index.get'
 import startDraftHandler from '../../api/notifications/drafts/[draftId]/telegram/index.put'
@@ -327,6 +329,8 @@ describe('the Telegram draft API with PostgreSQL', () => {
     routes.put(route, toTestHandler(startDraftHandler))
     routes.post(`${route}/cancel`, toTestHandler(cancelDraftHandler))
     routes.post(`${route}/restart`, toTestHandler(restartDraftHandler))
+    routes.get('/api/notifications/destinations', toTestHandler(readDestinationsHandler))
+    routes.post('/api/notifications/destinations', toTestHandler(createDestinationHandler))
 
     routes.post('/test-session/:userId', toTestHandler(defineEventHandler(async (event) => {
       const userId = getRouterParam(event, 'userId')
@@ -378,6 +382,58 @@ describe('the Telegram draft API with PostgreSQL', () => {
 
       vi.unstubAllEnvs()
     }
+  })
+
+  it('keeps the saved message and pause when a legacy channel is cleared', async () => {
+    const url = new URL('/api/notifications/destinations', baseUrl)
+    const username = 'fixture_news'
+    const message = 'A saved announcement on pause'
+
+    const [channel] = await db.insert(tables.telegramChannels).values({
+      userId: otherId,
+      chatId: username,
+      isVerified: true
+    }).returning({ id: tables.telegramChannels.id })
+
+    assert.ok(channel)
+
+    const created = await fetch(url, requestWithBody(otherCookie, {
+      notificationId: otherNotificationId,
+      telegramChannelId: channel.id,
+      message
+    }, 'POST'))
+
+    expect(created.status).toBe(200)
+
+    await expect(created.json()).resolves.toMatchObject({
+      message,
+
+      connection: {
+        type: 'legacy',
+        username
+      }
+    })
+
+    await db.update(tables.notificationDestinations).set({
+      telegramChannelId: null,
+      isActive: false
+    }).where(eq(tables.notificationDestinations.notificationId, otherNotificationId))
+
+    url.searchParams.set('notificationId', String(otherNotificationId))
+
+    const ownerRead = await fetch(url, { headers: { cookie: otherCookie } })
+    const otherRead = await fetch(url, { headers: { cookie: ownerCookie } })
+
+    expect(ownerRead.status).toBe(200)
+
+    await expect(ownerRead.json()).resolves.toMatchObject([{
+      message,
+      isActive: false,
+      connection: null
+    }])
+
+    expect(otherRead.status).toBe(200)
+    await expect(otherRead.json()).resolves.toStrictEqual([])
   })
 
   it('only lets the owner read or mutate a draft and start one for their notification', async () => {
@@ -791,6 +847,7 @@ describe('the Telegram draft API with PostgreSQL', () => {
     const env = {
       DATABASE_URL: databaseUrl,
       TELEGRAM_BOT_NAME: botName,
+      PEPEGA_APP_ORIGIN: 'https://pepega-staging.perdolique.workers.dev',
       TELEGRAM_BOT_TOKEN: 'test-bot-token',
       TELEGRAM_WEBHOOK_SECRET: webhookSecret
     }

@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createDrizzle } from '@pepega/database/connection'
 import { claimTelegramAttempt, markTelegramUpdateSent } from '@pepega/database/telegram-attempts'
 import { sendPrivateMessage, type TelegramChannelPickerKeyboard } from '@pepega/telegram'
+import { announcementDraftReturnPath } from '@pepega/telegram/announcement-draft'
 import { defineHandler, HTTPError, noContent, readBody } from 'h3'
 import * as v from 'valibot'
 import logger from './logger'
@@ -162,8 +163,11 @@ export const telegramWebhookHandler = defineHandler(async (event) => {
 
   if (claim) {
     const channelName = claim.twitchChannel.displayName || claim.twitchChannel.login
+    const returnUrl = new URL(announcementDraftReturnPath, env.PEPEGA_APP_ORIGIN)
 
-    text = `Choose a Telegram channel for ${channelName} on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.`
+    returnUrl.searchParams.set('draftId', claim.draftId)
+
+    text = `Choose a Telegram channel for ${channelName} on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.\n\nReturn to draft: ${returnUrl.href}`
     keyboard = pickerKeyboard(claim.pickerMessageId)
   }
 

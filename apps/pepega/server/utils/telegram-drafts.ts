@@ -7,6 +7,7 @@ import * as v from 'valibot'
 import logger from './logger'
 import { getValidatedEncryptionKey } from './validation'
 import type { TelegramAttemptStatus } from '@pepega/database/types'
+import type { TelegramDraft } from '#shared/models/telegram-drafts'
 
 type Database = ReturnType<typeof createDatabase>
 
@@ -61,7 +62,7 @@ async function newAttempt() {
   }
 }
 
-export async function readTelegramDraft(db: Database, userId: string, draftId: string) {
+export async function readTelegramDraft(db: Database, userId: string, draftId: string) : Promise<TelegramDraft> {
   // Expiry also applies before a verified candidate has been confirmed on the website.
   const effectiveStatus = sql<TelegramAttemptStatus>`case
     when ${inArray(drafts.status, liveStatuses)}

@@ -20,7 +20,9 @@ export default defineEventHandler(async (
     .select({
       id: tables.notificationDestinations.id,
       config: tables.notificationDestinations.config,
-      isActive: tables.notificationDestinations.isActive
+      isActive: tables.notificationDestinations.isActive,
+      message: tables.notificationDestinations.message,
+      username: tables.telegramChannels.chatId
     })
     .from(tables.notificationDestinations)
     .innerJoin(
@@ -31,6 +33,13 @@ export default defineEventHandler(async (
       tables.streamers,
       eq(tables.streamers.id, tables.notifications.streamerId)
     )
+    .leftJoin(
+      tables.telegramChannels,
+      and(
+        eq(tables.telegramChannels.id, tables.notificationDestinations.telegramChannelId),
+        eq(tables.telegramChannels.userId, userId)
+      )
+    )
     .where(
       and(
         eq(tables.notifications.id, notificationId),
@@ -38,5 +47,15 @@ export default defineEventHandler(async (
       )
     )
 
-  return result
+  return result.map(({ id, config, isActive, message, username }) => ({
+    id,
+    config,
+    isActive,
+    message,
+
+    connection: username === null ? null : {
+      type: 'legacy',
+      username
+    }
+  }))
 })

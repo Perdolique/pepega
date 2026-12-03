@@ -66,6 +66,7 @@ const env = {
   PEPEGA_DEBUG: '',
   TELEGRAM_BOT_TOKEN: 'test-bot-token',
   TELEGRAM_BOT_NAME: '@pepega_app_test_bot',
+  PEPEGA_APP_ORIGIN: 'https://pepega-staging.perdolique.workers.dev',
   TELEGRAM_WEBHOOK_SECRET: 'test-telegram-webhook-secret',
 
   get KV(): KVNamespace {
@@ -311,7 +312,7 @@ describe('the Telegram channel picker', () => {
   const updateId = 123
 
   const attempt = {
-    draftId: 'draft-id',
+    draftId: '6a450da6-2a0a-4fb6-93b0-e863c3a26dc6',
     attemptId: 'attempt-id',
     pickerMessageId: 31,
     lastSentUpdateId: null,
@@ -413,14 +414,15 @@ describe('the Telegram channel picker', () => {
       can_post_messages: true
     }
 
-    const namedChannel: unknown = expect.stringContaining('Streamer on Twitch')
+    const text = `Choose a Telegram channel for Streamer on Twitch. If Pepega is already an admin, tap “Bot already installed” to keep its current rights.\n\nReturn to draft: ${env.PEPEGA_APP_ORIGIN}/telegram/return?draftId=${attempt.draftId}`
     const sendMessageUrl = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`
 
     expect(url).toBe(sendMessageUrl)
 
     expect(body).toStrictEqual({
       chat_id: senderId,
-      text: namedChannel,
+      text,
+      link_preview_options: { is_disabled: true },
 
       reply_markup: {
         keyboard: [

@@ -70,13 +70,25 @@ const notification: NotificationModel = {
 const firstDestination: NotificationDestinationModel = {
   id: 20,
   isActive: true,
-  config: { type: 'telegram' }
+  config: { type: 'telegram' },
+  message: 'First announcement',
+
+  connection: {
+    type: 'legacy',
+    username: firstChannel.chatId
+  }
 }
 
 const secondDestination: NotificationDestinationModel = {
   id: 21,
   isActive: true,
-  config: { type: 'telegram' }
+  config: { type: 'telegram' },
+  message: 'Second announcement',
+
+  connection: {
+    type: 'legacy',
+    username: secondChannel.chatId
+  }
 }
 
 function setup<T extends object>(composable: () => T) {

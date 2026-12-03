@@ -16,6 +16,7 @@
     <main
       :id="mainId"
       :class="$style.main"
+      :data-content="route.meta.paperContent === true"
       tabindex="-1"
     >
       <slot />
@@ -25,8 +26,10 @@
 
 <script setup lang="ts">
   import ThemeSelect from '~/components/ui/ThemeSelect.vue'
+  import { useRoute } from '#imports'
   import { useId } from 'vue'
 
+  const route = useRoute()
   const mainId = useId()
   const mainAnchor = `#${mainId}`
 </script>
@@ -88,6 +91,11 @@
     max-inline-size: var(--ui-page-max);
     margin-inline: auto;
     padding: var(--ui-spacing-2xl) var(--ui-spacing-xl) var(--ui-spacing-4xl);
+
+    &[data-content="true"] {
+      place-items: start stretch;
+      align-content: start;
+    }
 
     &:focus-visible {
       outline: var(--ui-focus-outline);

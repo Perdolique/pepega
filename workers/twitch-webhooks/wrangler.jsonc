@@ -20,7 +20,8 @@
   },
 
   "vars": {
-    "TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
+    "TELEGRAM_BOT_NAME": "@pepega_app_test_bot",
+    "PEPEGA_APP_ORIGIN": "https://pepega-staging.perdolique.workers.dev"
   },
 
   "routes": [{
@@ -40,7 +41,8 @@
   "env": {
     "staging": {
       "vars": {
-        "TELEGRAM_BOT_NAME": "@pepega_app_test_bot"
+        "TELEGRAM_BOT_NAME": "@pepega_app_test_bot",
+        "PEPEGA_APP_ORIGIN": "https://pepega-staging.perdolique.workers.dev"
       },
 
       "routes": [{
@@ -56,7 +58,8 @@
 
     "production": {
       "vars": {
-        "TELEGRAM_BOT_NAME": "@pepega_app_bot"
+        "TELEGRAM_BOT_NAME": "@pepega_app_bot",
+        "PEPEGA_APP_ORIGIN": "https://pepega.app"
       },
 
       "routes": [{

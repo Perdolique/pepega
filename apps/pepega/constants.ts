@@ -1,4 +1,5 @@
 export const sessionCookieName = 'pepeger'
+export const defaultAnnouncementMessage = 'ЗАЙДИТЕ НА СТРИМ ПОЖАЛУЙСТА Я ПОДРУБИЛСЯ!'
 
 // Admin check interval in milliseconds
 export const adminCheckInterval = 60 * 60 * 1000

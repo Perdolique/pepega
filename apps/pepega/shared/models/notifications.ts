@@ -9,8 +9,21 @@ export interface NotificationModel {
   isActive: boolean;
 }
 
+interface LegacyTelegramConnection {
+  type: 'legacy';
+  username: string;
+}
+
+interface ConfirmedTelegramConnection {
+  type: 'confirmed';
+  title: string;
+  username: string | null;
+}
+
 export interface NotificationDestinationModel {
   id: number;
   config: TelegramDestinationConfig;
   isActive: boolean;
+  message: string;
+  connection: LegacyTelegramConnection | ConfirmedTelegramConnection | null;
 }

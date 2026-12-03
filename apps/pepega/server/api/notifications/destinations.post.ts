@@ -44,7 +44,8 @@ export default defineEventHandler(async (
     .$with('telegramChannel')
     .as(
       db.select({
-        id: tables.telegramChannels.id
+        id: tables.telegramChannels.id,
+        username: tables.telegramChannels.chatId
       })
       .from(tables.telegramChannels)
       .where(
@@ -82,7 +83,9 @@ export default defineEventHandler(async (
     .returning({
       id: tables.notificationDestinations.id,
       isActive: tables.notificationDestinations.isActive,
-      config: tables.notificationDestinations.config
+      config: tables.notificationDestinations.config,
+      message: tables.notificationDestinations.message,
+      username: sql<string | null>`(SELECT ${telegramChannel.username} FROM ${telegramChannel})`
     })
 
   if (destination === undefined) {
@@ -92,5 +95,17 @@ export default defineEventHandler(async (
     })
   }
 
-  return destination
+  const { id, isActive, config, message: savedMessage, username } = destination
+
+  return {
+    id,
+    isActive,
+    config,
+    message: savedMessage,
+
+    connection: username === null ? null : {
+      type: 'legacy',
+      username
+    }
+  }
 })
