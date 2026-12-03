@@ -383,12 +383,12 @@ These are target compositions. They do not claim that all required UI states alr
 | Dashboard | Page heading → next setup step → relevant current setup summary. | Point to the first incomplete task. Show real role, verification, and notification state; do not fill the screen with invented engagement metrics. |
 | Account | Heading → account type. | Use labelled choices and explicit save to change role. |
 | Notifications | Heading → stream-online card with its setup or On/Off state. | “Set up notifications” opens the editor. A configured card shows its Telegram destination and a settings link. |
-| Stream-online settings | Back link → heading → message → Telegram channel → delivery. | Start with the draft. Confirm the channel on return from Telegram and keep pause and recovery controls close to the rule. |
+| Stream-online settings | Back link → heading → message → Telegram channel. | Start with the draft. Confirm the channel on return from Telegram and keep pause and recovery controls close to the rule. |
 | Admin | Heading → fetch/refresh action → result count or status → subscription rows. | Keep real identifiers and per-row removal. A wider frame is allowed; consumer pages do not inherit its density. |
 
 For first setup, show the editable message and “Save message”. Reveal “Open Telegram” after saving. On return, show the original message and both channel names before the user turns notifications on. When replacing a channel, “Save channel” keeps the rule's current pause setting.
 
-The switch lives in the card header after setup. Show delivery readiness and the latest announcement in a separate panel. Allow text edits without changing the saved Telegram destination.
+After setup, put the switch beside “Message” and use a secondary “Edit message” button. Show the saved channel name beside “Change channel”. Place connection problems and the latest result below the channel when they have information to show.
 
 ## Elevation & Depth
 
@@ -513,13 +513,13 @@ Do not add artificial delays to show off an animation. A fast response can go st
 
 ### Stream announcement state
 
-Twitch connection, Telegram destination and delivery are separate outcomes. Display readiness beside the latest announcement. Use the [webhook model](apps/pepega/shared/models/webhooks.ts) for Twitch connection states.
+Show Twitch connection problems and the latest announcement as separate lines below the saved Telegram channel. Add a result once there is a delivery record. Use the [webhook model](apps/pepega/shared/models/webhooks.ts) for Twitch connection states.
 
 | Twitch state | Feedback and next action |
 | --- | --- |
 | Missing or `not_active` | Offer “Connect Twitch” when a Telegram destination is ready. |
 | `pending` | Explain that Twitch is verifying the connection and prevent repeat registration. |
-| `active` | Show whether the rule is ready or paused and whether Telegram needs attention. |
+| `active` | The switch shows whether the rule is on or off. Show Telegram problems by the channel. |
 | `failed` or `revoked` | Offer “Reconnect Twitch”. |
 | Unavailable | Keep the last known state if it is available and offer a refresh. |
 

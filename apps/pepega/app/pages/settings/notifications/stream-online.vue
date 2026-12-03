@@ -18,7 +18,6 @@
       :notification-id="notification?.id"
       :destination="destination"
       :channel-title="channelTitle"
-      :twitch-channel="notification?.twitchChannel ?? ''"
       :is-active="isActive"
       :is-updating="isUpdating"
       :rule-loaded="ruleLoaded"
@@ -26,15 +25,16 @@
       :save-linked-message="saveLinkedMessage"
       :toggle-linked-rule="toggleLinkedRule"
       @confirmed="refresh"
-    />
-
-    <AnnouncementDelivery
-      v-if="channelTitle && destination"
-      :active="isActive"
-      :destination="destination"
-      :twitch-status="notification?.twitchStatus"
-      @updated="refresh"
-    />
+    >
+      <template #delivery>
+        <AnnouncementDelivery
+          v-if="destination"
+          :destination="destination"
+          :twitch-status="notification?.twitchStatus"
+          @updated="refresh"
+        />
+      </template>
+    </TelegramDraftEditor>
   </div>
 </template>
 

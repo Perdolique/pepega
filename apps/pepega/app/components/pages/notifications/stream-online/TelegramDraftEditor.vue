@@ -13,18 +13,19 @@
     <p v-else-if="isRestoring && !hasReadError" role="status">Loading your saved draft…</p>
 
     <template v-else>
-      <div v-if="showRuleSwitch" :class="$style.switchRow">
-        <strong>Notifications</strong>
-        <NotificationSwitch :active="isActive" :busy="isUpdating" @change="changeRule" />
-      </div>
-      <p v-else-if="showSetupStatus" :class="$style.setupStatus">
+      <p v-if="showSetupStatus" :class="$style.setupStatus">
         {{ showDestination ? 'Notifications are off' : 'No notification set up yet' }}
       </p>
       <p v-if="settingsError" :class="$style.error" role="alert">{{ settingsError }}</p>
 
       <div :class="$style.messageField">
+        <div :class="$style.switchRow">
+          <label v-if="isEditingMessage" :for="messageId">{{ messageLabel }}</label>
+          <strong v-else :class="$style.fieldLabel">{{ messageLabel }}</strong>
+          <NotificationSwitch v-if="showRuleSwitch" :active="isActive" :busy="isUpdating" @change="changeRule" />
+        </div>
+
         <template v-if="isEditingMessage">
-          <label :for="messageId">Notification message</label>
           <div :class="$style.messageBox">
             <textarea
               :id="messageId"
@@ -42,11 +43,10 @@
         </template>
 
         <template v-else>
-          <strong :class="$style.fieldLabel">Notification message</strong>
           <p :class="$style.savedMessage">{{ visibleMessage }}</p>
-          <button v-if="canEdit" :class="$style.textAction" type="button" @click="editMessage">
+          <ActionControl v-if="canEdit" :id="editMessageId" variant="secondary" :busy="editorBusy" @click="editMessage">
             Edit message
-          </button>
+          </ActionControl>
         </template>
       </div>
 
@@ -56,7 +56,15 @@
         :class="$style.destination"
         :aria-labelledby="destinationId"
       >
-        <h2 :id="destinationId" ref="destinationHeading" tabindex="-1">{{ destinationHeadingText }}</h2>
+        <div :class="$style.destinationHeader">
+          <div :class="$style.destinationTitle">
+            <h2 :id="destinationId" ref="destinationHeading" tabindex="-1">{{ destinationHeadingText }}</h2>
+            <p v-if="showCurrentChannel">{{ channelTitle }}</p>
+          </div>
+          <ActionControl v-if="showCurrentChannel" variant="secondary" :busy="isEditingMessage" @click="changeChannel">
+            {{ channelAccessLost ? 'Reconnect channel' : 'Change channel' }}
+          </ActionControl>
+        </div>
 
         <p v-if="channelTitle && !showCurrentChannel" :class="$style.instructions">
           Current channel · {{ channelTitle }}
@@ -76,13 +84,8 @@
         </template>
 
         <template v-if="showCurrentChannel">
-          <div :class="$style.channelPair">
-            <p v-if="twitchChannel"><strong>Twitch</strong> · {{ twitchChannel }}</p>
-            <p><strong>Telegram</strong> · {{ channelTitle }}</p>
-          </div>
-          <ActionControl variant="secondary" :busy="isEditingMessage" @click="changeChannel">
-            {{ destination?.connection?.accessLost ? 'Reconnect channel' : 'Change channel' }}
-          </ActionControl>
+          <p v-if="channelAccessLost" :class="$style.instructions" role="status">Pepega can no longer post in this channel.</p>
+          <slot name="delivery" />
         </template>
 
         <template v-else-if="showOpenTelegram">
@@ -152,7 +155,6 @@
     notificationId?: number;
     destination?: NotificationDestinationModel;
     channelTitle: string;
-    twitchChannel: string;
     isActive: boolean;
     isUpdating: boolean;
     ruleLoaded: boolean;
@@ -172,6 +174,7 @@
   const emit = defineEmits<Emits>()
   const route = useRoute()
   const messageId = useId()
+  const editMessageId = useId()
   const destinationId = useId()
   const instructionsId = useId()
   const messageField = useTemplateRef('messageField')
@@ -200,12 +203,15 @@
   const hasDraft = computed(() => Boolean(routeDraftId.value || pendingId.value))
   const hasUnfinishedInput = computed(() => !isInputSaved.value && (!destination || Boolean(channelTitle && hasLocalInput.value)))
   const isEditingMessage = computed(() => !hasDraft.value && (isEditingSavedMessage.value || hasUnfinishedInput.value))
+  const messageLabel = computed(() => channelTitle ? 'Message' : 'Notification message')
   const visibleMessage = computed(() => displayMessage.value || defaultAnnouncementMessage)
-  const showDestination = computed(() => hasDraft.value || (!isEditingMessage.value && (isInputSaved.value || Boolean(destination))))
   const showCurrentChannel = computed(() => Boolean(channelTitle) && !canCancel.value && !canRetry.value && !isChangingChannel.value)
+  const showDestination = computed(() => showCurrentChannel.value || hasDraft.value || (!isEditingMessage.value && (isInputSaved.value || Boolean(destination))))
+  const channelAccessLost = computed(() => destination?.connection?.accessLost === true)
   const showRuleSwitch = computed(() => Boolean(channelTitle) && !canCancel.value)
   const showSetupStatus = computed(() => !channelTitle && !candidate.value)
-  const canEdit = computed(() => (showCurrentChannel.value || canRetry.value || canStart.value) && !busy.value && !isUpdating)
+  const canEdit = computed(() => showCurrentChannel.value || canRetry.value || canStart.value)
+  const editorBusy = computed(() => isUpdating || Boolean(busy.value))
   const showOpenTelegram = computed(() => (canStart.value || canRetry.value) && !isEditingMessage.value)
   const telegramBusy = computed(() => Boolean(busy.value) || !ruleLoaded)
   const startUrl = computed(() => canCancel.value ? draft.value?.startUrl : null)
@@ -299,7 +305,12 @@
 
     if (ownedFocus) {
       await nextTick()
-      destinationHeading.value?.focus()
+
+      const editButtonSelector = `#${CSS.escape(editMessageId)}`
+      const editButton = channelTitle ? document.querySelector<HTMLButtonElement>(editButtonSelector) : null
+      const focusTarget = editButton ?? destinationHeading.value
+
+      focusTarget?.focus()
     }
   }
 
@@ -463,6 +474,21 @@
       margin: 0;
       font: 800 1.5rem/1.2 var(--ui-font-display);
     }
+  }
+
+  .destinationHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-spacing-md);
+    width: 100%;
+  }
+
+  .destinationTitle {
+    display: grid;
+    gap: var(--ui-spacing-xs);
+    min-width: 0;
   }
 
   .channelPair {
