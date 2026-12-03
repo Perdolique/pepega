@@ -91,32 +91,16 @@
             <template #icon><TelegramIcon /></template>
             Open Telegram
           </ActionControl>
-          <button
-            :class="$style.desktopAction"
-            type="button"
-            :aria-disabled="telegramBusy"
-            @click="openQr"
-          >
-            Scan with your phone
-          </button>
-
         </template>
 
-        <div v-if="startUrl" :class="$style.handoff">
-          <div :class="$style.actions">
-            <ActionControl :to="startUrl" variant="telegram" external target="_blank" rel="noopener noreferrer">
-              <template #icon><TelegramIcon /></template>
-              Open Telegram
-            </ActionControl>
-            <ActionControl variant="secondary" :busy="Boolean(busy)" @click="runAction('cancel')">
-              Cancel
-            </ActionControl>
-          </div>
-
-          <details v-if="qrCode" :class="$style.desktop" :open="showQr">
-            <summary>Scan with your phone</summary>
-            <img :src="qrCode" alt="QR code for the Open Telegram link" width="154" height="154" />
-          </details>
+        <div v-if="startUrl" :class="$style.actions">
+          <ActionControl :to="startUrl" variant="telegram" external target="_blank" rel="noopener noreferrer">
+            <template #icon><TelegramIcon /></template>
+            Open Telegram
+          </ActionControl>
+          <ActionControl variant="secondary" :busy="Boolean(busy)" @click="runAction('cancel')">
+            Cancel
+          </ActionControl>
         </div>
 
         <template v-if="candidate">
@@ -156,7 +140,6 @@
   import { announcementEditorPath } from '@pepega/telegram/announcement-draft'
   import { NuxtLink } from '#components'
   import { useRoute } from '#imports'
-  import { renderSVG } from 'uqr'
   import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
   import type { NotificationDestinationModel } from '#shared/models/notifications'
   import { defaultAnnouncementMessage, limits } from '~~/constants'
@@ -194,7 +177,6 @@
   const messageField = useTemplateRef('messageField')
   const destinationSection = useTemplateRef('destinationSection')
   const destinationHeading = useTemplateRef('destinationHeading')
-  const showQr = ref(false)
   const isEditingSavedMessage = ref(false)
   const isChangingChannel = ref(false)
   const settingsError = ref('')
@@ -228,22 +210,6 @@
   const telegramBusy = computed(() => Boolean(busy.value) || !ruleLoaded)
   const startUrl = computed(() => canCancel.value ? draft.value?.startUrl : null)
   const isFirstSetup = computed(() => !destination)
-
-  const qrCode = computed(() => {
-    if (!startUrl.value) {
-      return
-    }
-
-    const svg = renderSVG(startUrl.value, {
-      border: 4,
-      blackColor: '#000000',
-      whiteColor: '#ffffff'
-    })
-
-    const encoded = encodeURIComponent(svg)
-
-    return `data:image/svg+xml,${encoded}`
-  })
 
   const draftTwitchName = computed(() => {
     const channel = draft.value?.twitchChannel
@@ -365,10 +331,6 @@
     destinationHeading.value?.focus()
   }
 
-  function startTelegram() {
-    return runAction(canRetry.value ? 'restart' : 'start')
-  }
-
   async function openTelegram() {
     // Open during the click, while the browser still grants popup activation.
     const tab = window.open('about:blank', '_blank')
@@ -377,23 +339,13 @@
       tab.opener = null
     }
 
-    const saved = await startTelegram()
+    const saved = await runAction(canRetry.value ? 'restart' : 'start')
 
     if (saved?.startUrl) {
       tab?.location.replace(saved.startUrl)
     } else {
       tab?.close()
     }
-  }
-
-  function openQr() {
-    if (telegramBusy.value) {
-      return
-    }
-
-    showQr.value = true
-
-    void startTelegram()
   }
 
   async function changeRule(active: boolean) {
@@ -524,8 +476,7 @@
     color: var(--ui-color-danger);
   }
 
-  .textAction,
-  .desktopAction {
+  .textAction {
     min-height: var(--ui-control-min);
     padding: 0;
     border: 0;
@@ -542,41 +493,10 @@
     }
   }
 
-  .desktop,
-  .desktopAction {
-    display: none;
-
-    @media (width >= 768px) {
-      display: block;
-    }
-  }
-
-  .desktop {
-    summary {
-      cursor: pointer;
-    }
-
-    img {
-      display: block;
-      margin-top: var(--ui-spacing-sm);
-    }
-  }
-
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--ui-spacing-md);
-  }
-
-  .handoff {
-    display: grid;
-    width: 100%;
-    gap: var(--ui-spacing-lg);
-
-    @media (width >= 768px) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: start;
-    }
   }
 </style>

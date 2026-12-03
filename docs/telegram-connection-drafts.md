@@ -47,7 +47,7 @@ A newly started draft has the following shape. The link contains an example valu
 
 | Status | Editor behaviour |
 | --- | --- |
-| `waiting` | Show the Telegram link. The desktop QR code uses the same URL. |
+| `waiting` | Show the “Open Telegram” link. |
 | `choosing` | The first private Telegram sender has claimed the attempt. The same sender can reopen the link until the deadline. |
 | `awaiting_confirmation` | Show the verified candidate's title and Twitch channel together and offer confirmation before expiry. |
 | `confirmed` | Show the confirmed pair. |

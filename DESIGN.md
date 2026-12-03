@@ -386,7 +386,7 @@ These are target compositions. They do not claim that all required UI states alr
 | Stream-online settings | Back link → heading → message → Telegram channel → delivery. | Start with the draft. Confirm the channel on return from Telegram and keep pause and recovery controls close to the rule. |
 | Admin | Heading → fetch/refresh action → result count or status → subscription rows. | Keep real identifiers and per-row removal. A wider frame is allowed; consumer pages do not inherit its density. |
 
-For first setup, show the editable message and “Save message”. Reveal “Open Telegram” after saving. On desktop, offer a QR code for the same attempt. On return, show the original message and both channel names before the user turns notifications on. When replacing a channel, “Save channel” keeps the rule's current pause setting.
+For first setup, show the editable message and “Save message”. Reveal “Open Telegram” after saving. On return, show the original message and both channel names before the user turns notifications on. When replacing a channel, “Save channel” keeps the rule's current pause setting.
 
 The switch lives in the card header after setup. Show delivery readiness and the latest announcement in a separate panel. Allow text edits without changing the saved Telegram destination.
 
