@@ -164,7 +164,7 @@ components:
 
 ## Overview
 
-**Design revision:** 1.1. **Research date:** 2026-10-04. **Rollout:** the root sign-in page uses the new design; other screens remain on the legacy design during migration.
+**Design revision:** 1.1. **Research date:** 2026-10-04. **Rollout:** root sign-in, notifications and stream-online settings use the paper layout.
 
 This file defines the new visual identity and UI/UX rules for Pepega. Use it for the full redesign and for later changes to existing or new features. The old visual design is not a source for colors, layout, typography, or component appearance. Existing routes, data contracts, permissions, and useful behavior remain product requirements.
 
@@ -172,7 +172,7 @@ The direction is **warm, playful neobrutalism**: cream paper, rounded display ty
 
 ### How to use this file
 
-Open the [Pepega design reference](design/Pepega.fig) in OpenPencil for editable sign-in screens and examples of colours, type, and controls in both themes.
+Open the [Pepega design reference](design/Pepega.fig) in OpenPencil for editable sign-in and notification screens, plus colours, type and controls in both themes.
 
 1. Read this overview, the foundations, and the recipe for the affected page.
 2. Identify the user's task, the real data, and the states the change can reach.
@@ -189,7 +189,7 @@ Explicit task requirements and product contracts take priority over decorative c
 
 Pepega serves Twitch streamers and viewers. People need to understand setup, connect services, and change settings without losing their place. The visual tone can be playful; operational feedback must be clear.
 
-The initial inventory comes from repository commit `d3a1b65`. It records behavior and available data, not the old appearance.
+This inventory records the product behaviour and available data.
 
 | Surface | Current contract | Redesign goal |
 | --- | --- | --- |
@@ -197,9 +197,9 @@ The initial inventory comes from repository commit `d3a1b65`. It records behavio
 | `/login` | Legacy entry redirects to `/` with its query and hash | Keep existing sign-in links working during migration. |
 | `/auth/twitch` | Twitch OAuth callback, loading, failure, return destination | Preserve the callback contract; migrate its appearance in a later step. |
 | `/dashboard` | Authenticated placeholder | Show a useful next setup action using existing account, channel, and notification data. |
-| `/account` | Viewer/streamer role; Telegram channel creation, verification, deletion | Make account state visible and channel setup easy to resume. |
-| `/notifications` | Streamer access; `stream.online` webhook creation and registration | Separate connection state from notification configuration. |
-| `/settings/notifications/stream-online` | Notification record, verified Telegram channel selection, message, destinations, deletion | Guide one complete setup task with clear prerequisites. |
+| `/account` | Viewer or streamer role | Make account state visible and let users change their role. |
+| `/notifications` | Streamer access, setup link and notification switch | Make the current state and next action visible on the card. |
+| `/settings/notifications/stream-online` | Message, Telegram picker and confirmation, pause, delivery and recovery | Keep the announcement editable and show where it will go. |
 | `/admin` | Subscription fetch and removal | Use a compact, readable operations view; preserve admin access rules. |
 
 The README mentions polls, rewards, and auctions. No matching UI routes were found in this inventory. They are future design cases, not features to advertise as available. A heatmap, public activity feed, sponsor rail, browser subscription, and email signup are reference features, not new Pepega requirements.
@@ -381,36 +381,14 @@ These are target compositions. They do not claim that all required UI states alr
 | Root sign-in | Text-only Pepega header and theme choice → small centered panel with “Sign in” and “Continue with Twitch”. | No subtitle, provider explanation, or home link. Start sign-in only from an explicit action. Authenticated users return to a valid internal destination or `/dashboard`. |
 | Callback | Small centered panel → connection state → recovery. | On failure, offer retry and return. No endless spinner. This screen remains on the legacy design in the first migration step. |
 | Dashboard | Page heading → next setup step → relevant current setup summary. | Point to the first incomplete task. Show real role, verification, and notification state; do not fill the screen with invented engagement metrics. |
-| Account | Heading → account type section → Telegram channel list and add action. | Role change uses labeled choices and explicit save. Each channel has a visible verification state and contextual actions. |
-| Notifications | Heading → stream-online feature panel with connection state → configuration state and next step. | “Set up notifications”, “Connect Twitch events”, or a precise recovery action, depending on actual state. |
-| Stream-online settings | Back link → heading and status → prerequisites → channel choice → message → submit → existing destinations → separate removal section. | Make it clear whether the action creates the notification record or adds a Telegram destination. |
+| Account | Heading → account type. | Use labelled choices and explicit save to change role. |
+| Notifications | Heading → stream-online card with its setup or On/Off state. | “Set up notifications” opens the editor. A configured card shows its Telegram destination and a settings link. |
+| Stream-online settings | Back link → heading → message → Telegram channel → delivery. | Start with the draft. Confirm the channel on return from Telegram and keep pause and recovery controls close to the rule. |
 | Admin | Heading → fetch/refresh action → result count or status → subscription rows. | Keep real identifiers and per-row removal. A wider frame is allowed; consumer pages do not inherit its density. |
 
-The stream-online settings page should read in this order:
+For first setup, show the editable message and “Save message”. Reveal “Open Telegram” after saving. On desktop, offer a QR code for the same attempt. On return, show the original message and both channel names before the user turns notifications on. When replacing a channel, “Save channel” keeps the rule's current pause setting.
 
-```text
-Notifications / Stream online
-Stream online notifications                 [connection state]
-
-[Any missing prerequisite and its next action]
-
-Telegram channel
-( ) @channel_one   Verified
-( ) @channel_two   Verified
-
-Notification message
-[Message field                                          ]
-[Default-message explanation, preview, and character count]
-[Add Telegram notification]
-
-Existing destinations
-[Provider | configured state]
-
-Remove this notification
-[Consequence text]  [Delete notification]
-```
-
-The current destination response provides provider and active state, but not its channel name or saved message. Do not invent these details or infer them from list order. A design that displays them needs a separately scoped data-contract change.
+The switch lives in the card header after setup. Show delivery readiness and the latest announcement in a separate panel. Allow text edits without changing the saved Telegram destination.
 
 ## Elevation & Depth
 
@@ -490,7 +468,7 @@ Panel anatomy is heading → optional necessary context → content → related 
 
 Status badges use `label` text, 4px vertical and 8px horizontal padding, a 2px outline, and no shadow. Use mint for positive state, warning-surface for waiting or attention, danger-surface for failure, and subtle for inactive state. All tinted status badges use `on-fill`; neutral badges use `text`. A blue informational badge also uses `on-fill`.
 
-A Telegram channel row shows its handle, verification label, and appropriate action. “Verify channel” is visible for an unverified channel; it is not buried in an unlabeled hover menu. Keep removal available through a labeled contextual action. Long names wrap before pushing actions out of the panel.
+A configured announcement shows the confirmed channel title. Allow long titles to wrap. A private channel can have a title without a public handle.
 
 Use real table markup when users compare columns, and a labeled list when each row is an independent object. Keep header labels available on narrow layouts. Preserve current selection and data during refresh. Rows that are not interactive do not lift on hover.
 
@@ -502,18 +480,7 @@ Fields use the front matter's `field` tokens, a 2px border, and no shadow. Texta
 
 Use native radio buttons for one choice and checkboxes for independent choices. A pill-shaped segmented control is still a radio group when it selects one value. It is not a tab list unless it actually changes a tab panel. Arrow keys move among radio choices; labels remain clickable. See the [radio group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/).
 
-For Telegram verification, use one code input that accepts paste and a numeric keyboard, not six unrelated boxes. Show the channel being verified and where the code is sent. Submit only when the user activates “Verify”; entering the last digit must not start a rate-limited request. Use these recovery states:
-
-| Verification state | Feedback and next action |
-| --- | --- |
-| Ready to send | Explain the bot prerequisite and name the channel. Offer “Send code”. |
-| Sending | Keep the dialog open and prevent a duplicate send. |
-| Code sent | Confirm the destination and focus the code input. Offer “Verify”. |
-| Send failed | Keep the setup context and restore “Try sending again”. Do not impose a local cooldown unless the API reports a rate limit. |
-| Wrong code | Keep the value editable, identify the problem beside the field, and allow another explicit verification when the rate limit permits. |
-| Code missing or expired | The current API combines these cases. Say “This code is unavailable or has expired” and offer “Send new code” when allowed; editing the old code is not the recovery. |
-| Rate limited | Explain that the user must wait before retrying the affected operation. Do not invent an exact remaining duration. |
-| Verified | Refresh the persisted channel state, clear the code, and return focus to the updated channel or next setup action. |
+Use a switch for the on/off state of a configured notification. Keep its accessible name stable and expose the checked state. During first setup, place the switch after the Twitch and Telegram names so the user knows which channel will receive the message. Keep the saved message visible while Telegram is open and offer recovery if the link expires.
 
 ### Menus, disclosures, dialogs, and tooltips
 
@@ -544,32 +511,25 @@ Use one polite live announcement for a meaningful completion or status change. D
 
 Do not add artificial delays to show off an animation. A fast response can go straight to the result. Ignore obsolete responses when the user has changed the relevant selection or left the task. Loading placeholders must not erase a valid draft or turn an unavailable result into an empty state.
 
-### Current product state contracts
+### Stream announcement state
 
-The source of truth for webhook states is [the webhook model](apps/pepega/shared/models/webhooks.ts). Use readable labels without changing their meaning.
+Twitch connection, Telegram destination and delivery are separate outcomes. Display readiness beside the latest announcement. Use the [webhook model](apps/pepega/shared/models/webhooks.ts) for Twitch connection states.
 
-| Stored state | User-facing label | Color role | Next step |
-| --- | --- | --- | --- |
-| `not_active` or no webhook | Not connected | Neutral | Create the connection if absent, then register it. |
-| `pending` | Connecting | Warning | Wait for a confirmed state; prevent duplicate registration. |
-| `active` | Twitch connected | Positive | Show notification and destination readiness separately. |
-| `failed` | Connection failed | Danger | Explain failure and offer the supported retry. |
-| `revoked` | Connection revoked | Warning | Explain the loss and guide supported reconnection. |
-| Fetch failure or unknown value | Status unavailable | Neutral with explanatory error | Preserve the last known state if available; allow refresh. |
+| Twitch state | Feedback and next action |
+| --- | --- |
+| Missing or `not_active` | Offer “Connect Twitch” when a Telegram destination is ready. |
+| `pending` | Explain that Twitch is verifying the connection and prevent repeat registration. |
+| `active` | Show whether the rule is ready or paused and whether Telegram needs attention. |
+| `failed` or `revoked` | Offer “Reconnect Twitch”. |
+| Unavailable | Keep the last known state if it is available and offer a refresh. |
 
-Model the setup journey as: Twitch sign-in → streamer role → Twitch event connection → Telegram channel added → channel verified → notification record created → destination with message saved. This is a dependency map, not a requirement to force one long wizard. Channel setup can happen independently; preserve completed work and return the user to the task that sent them to Account.
+- Streamers configure announcements in Notifications. Viewers can change their account role before starting.
+- An empty message uses the default suggested in the editor. Use the shared 500-character limit for the field and its count.
+- A saved draft returns to the same editor after Telegram. Cancel and restart keep its text. A confirmed rule can be paused or edited without changing the channel.
+- Show a confirmed post only when Telegram returns a message ID. If the result is uncertain, ask the user to check the channel in Telegram before requesting a repeat.
+- Show the relevant recovery action for an expired bot link, Twitch revocation or lost Telegram posting rights.
 
-Important current contracts:
-
-- `isStreamer` controls the consumer setup entry points. Viewer mode receives a clear explanation and a link to Account. Admin operations keep their existing access rules.
-- Channel addition and verification are separate. Only verified channels may be selected as notification destinations.
-- Codes are currently six digits. Code storage expires after five minutes. Successful code sends and verification checks have separate per-user one-minute rate limits; a failed delivery does not start a send cooldown. A repeated send can reuse an existing code, so do not restart a five-minute expiry display on every click. Use general wait/expiry guidance unless the server returns a reliable deadline.
-- A notification message is limited to 500 characters by the shared application limit. Show a linked count using the same counting rule as validation. The current flow substitutes a default message for an empty draft: disclose and preview that default rather than relying on a placeholder.
-- Connection creation, connection registration, notification creation, and destination creation are different operations. The UI can guide them, but must not report the whole setup as complete after only one succeeds.
-- Show “Configured” only from the relevant connection, notification, and destination states. Do not label a notification “Delivered” without delivery evidence.
-- Confirm destructive removal with the affected object's name and verified consequences. Do not promise undo, pause, or automatic restoration without supporting behavior.
-
-Source entry points: [notification settings](apps/pepega/app/pages/settings/notifications/stream-online.vue), [notification models](apps/pepega/shared/models/notifications.ts), [message limit](apps/pepega/constants.ts), [channel code sending](apps/pepega/server/api/telegram/channel/[id]/send-code.post.ts), and [channel verification](apps/pepega/server/api/telegram/channel/[id]/verify.post.ts). Recheck these contracts when their implementation changes.
+The [notification settings](apps/pepega/app/pages/settings/notifications/stream-online.vue), [notification models](apps/pepega/shared/models/notifications.ts) and [shared message limit](apps/pepega/constants.ts) define the current interface contracts.
 
 ### Adding a future feature
 
@@ -615,7 +575,7 @@ The current frontend uses Nuxt, Vue, CSS Modules, a global stylesheet, Nuxt Font
 - `design-system.css` defines `--ui-` tokens only inside the paper layout. New UI components live in `components/ui` and use CSS Modules. They must not depend on legacy appearance variables or components.
 - The paper layout owns the new page background, frame, header, and skip link. A migrated page selects this layout explicitly. Layout-specific CSS may stay loaded after navigation, but its selectors must not change legacy screens.
 - Share new components only for real roles. The sign-in panel stays local; the action link and theme selector belong to the new UI layer. New names do not need a temporary version suffix.
-- The first migrated screen is `/`. The callback and authenticated pages keep the legacy layout and appearance. Migrate each complete screen before removing its old styles.
+- Root sign-in and notification pages use the paper layout. Migrate each remaining screen before removing the styles it uses.
 - After the last legacy consumer migrates, remove `base.css`, the old layout, and unused legacy components. Keep the reset, theme state, `--ui-` tokens, and new components.
 
 ### Remaining implementation steps
@@ -623,7 +583,7 @@ The current frontend uses Nuxt, Vue, CSS Modules, a global stylesheet, Nuxt Font
 1. Define the theme variables and type scale in the shared styling layer. Preserve reset behavior while replacing old appearance values. Ensure every variable resolves in both themes.
 2. Rebuild the shared page frame, navigation, buttons, fields, panel, status badge, dialog, and feedback roles. Use appropriate accessible primitives already available in the project and verify their behavior.
 3. Create a small development specimen with actual components: both themes, all button/field states, a long channel row, a validation error, and a dialog. This is validation work, not a new user-facing feature.
-4. Migrate one complete journey first: Account channel setup and verification, then stream-online notification setup. Preserve data contracts and make missing error states explicit implementation work.
+4. Review the stream announcement journey from first setup through pause and recovery. Preserve existing settings when updating the editor.
 5. Apply the same foundations to the callback, dashboard, and admin. The root sign-in page is already migrated. Remove old styles only after checking remaining consumers.
 6. Check the acceptance criteria below and record what was verified. Include screenshots of real implemented states in the PR.
 
@@ -641,7 +601,7 @@ Useful starting points are [the shared layout](apps/pepega/app/layouts/default.v
 - [ ] Screen-reader checks cover the page title, landmarks, heading order, labels, errors, selected states, and one useful async announcement. Include a skip link to main content.
 - [ ] Check reduced motion, forced colors, and missing or slow font loading. State and action meaning survive when decorative color or motion is unavailable.
 - [ ] Check long channel names, Cyrillic messages, emoji, long unbroken text, the 500-character boundary, zero results, many rows, and a missing image.
-- [ ] Exercise loading, partial setup, send-code failure, rate limit, expired/wrong code, registration failure, retry, refresh failure, and access loss where the changed journey can reach them.
+- [ ] Exercise loading, partial setup, Telegram link expiry, rate limit, Twitch registration failure, uncertain delivery, retry, refresh failure, and access loss where the changed journey can reach them.
 - [ ] A failed write keeps useful input. An uncertain write is reconciled before duplication. Success reflects persisted data. Raw errors remain available in telemetry while the UI uses safe copy.
 - [ ] Destructive actions name the object and consequence. If confirmation is open, the least destructive action receives safe initial focus.
 - [ ] Use browser checks for changed flows and meaningful regression tests for logic. A replacement test must fail when its protected behavior is removed.
