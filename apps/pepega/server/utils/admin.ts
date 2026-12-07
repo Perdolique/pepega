@@ -33,9 +33,9 @@ async function isUserAdmin(db: RequestEventContext['db'], userId: string) {
 /**
  * Check if the user is an admin.
  *
- * @param event The event object.
- * @param options The options object.
- * @param options.force Ignore the last check time and force a new check.
+ * @param event - The event object.
+ * @param options - The options object.
+ * @param options.force - Ignore the last check time and force a new check.
  * @returns Whether the user is an admin.
  * @example
  * ```ts
