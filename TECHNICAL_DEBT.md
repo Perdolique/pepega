@@ -2,7 +2,7 @@
 
 ## TypeScript 7 and Vue tooling
 
-Keep the TypeScript catalog at 6.0.3. TypeScript 7 uses a native compiler and does not provide the JavaScript compiler API that Vue tooling needs. The installed `vue-tsc` 3.3.14 still loads `typescript/lib/tsc` through Volar.
+Keep the TypeScript catalog at 6.0.3. TypeScript 7 uses a native compiler, while `vue-tsc` 3.4.1 still loads the JavaScript compiler entry point at `typescript/lib/tsc`. With TypeScript 7.0.2, that import fails before Vue can check the templates.
 
 Update after Vue's compiler tooling supports TypeScript 7. Run all type checks, including Vue templates. See the [TypeScript 7 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#typescript-and-embedded-languages).
 
