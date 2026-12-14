@@ -25,6 +25,6 @@
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "catalog:",
     "tsx": "catalog:",
-    "ws": "8.23.1"
+    "ws": "8.23.2"
   }
 }
