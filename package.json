@@ -39,15 +39,15 @@
   },
   "packageManager": "pnpm@12.26.0",
   "devDependencies": {
-    "eslint-config-greenpie": "17.24.0",
+    "eslint-config-greenpie": "17.25.0",
     "husky": "9.1.7",
     "markdownlint": "0.42.2",
     "markdownlint-cli": "0.50.1",
-    "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "taze": "21.3.0",
     "typescript": "catalog:",
     "vitest": "5.1.2",
-    "worsier": "3.10.2"
+    "worsier": "3.10.3"
   }
 }
